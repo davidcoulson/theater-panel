@@ -47,6 +47,14 @@ input_boolean:
     icon: mdi:lightbulb-auto
     initial: true
 
+  # Off until the radar has been seen to hold a still viewer through a whole film: the LD2450
+  # can lose someone sitting very still, and a pause in the middle of a film is worse than a
+  # film left playing to an empty room.
+  theater_pause_when_empty:
+    name: Theater pauses when the room empties
+    icon: mdi:account-off
+    initial: false
+
 script:
   # ---------- scenes ----------
 
@@ -909,8 +917,10 @@ automation:
   #     manager counts every remote key as user activity);
   #   - the Apple TV's input showing for 10 minutes while the Apple TV is paused or idle (home
   #     screen, screensaver) for an hour, or asleep for 10 minutes. Never the VM on HDMI 3;
-  #   - the room's radar (the LD2450; the LD2412 beside it sits on all day, so it is not used) seeing nobody for an
-  #     hour, unless the Apple TV is playing (someone sitting still through a film must not lose the picture).
+  #   - the room's radar (the LD2450; the LD2412 beside it sits on all day, so it is not used) seeing nobody for ten
+  #     minutes, only while the projector shows its launcher or the Apple TV's input and nothing is playing (someone
+  #     sitting still through a film, or a game on HDMI 3 or an app we cannot see, must not lose the picture). A restart
+  #     of HA or the sensor resets the radar's clock, so it waits again.
   - id: theater_projector_idle_standby
     alias: "Theater: projector stands by when nobody can be watching"
     mode: single
@@ -940,8 +950,12 @@ automation:
                or (showing.state is match('HDMI 1( |$)') and showing_for > 600
                    and ((atv.state in ['paused', 'idle'] and quiet_for > 3600)
                         or (atv.state == 'off' and atv_for > 600)))
-               or (radar is not none and radar.state == 'off' and (now() - radar.last_changed).total_seconds() > 3600
-                   and atv.state != 'playing') }}
+               or (radar is not none and radar.state == 'off' and (now() - radar.last_changed).total_seconds() > 600
+                   and (showing.state in ['Projectivy', 'io.coulson.tplauncher'] or showing.state is match('HDMI 1( |$)'))
+                   and atv.state not in ['playing', 'unavailable', 'unknown']
+                   and not is_state('media_player.plex_plezy_aurora_pro', 'playing')
+                   and not is_state('media_player.plex_plezy_apple_tv', 'playing')
+                   and not is_state('media_player.plex_strimr_tvos', 'playing')) }}
           {% endif %}
     actions:
       - if:
@@ -979,6 +993,87 @@ automation:
                 after the idle watchdog turned the picture off. It will try again in 30 minutes.
           # Single mode: this hold spaces the retries (and the alerts) out to half an hour.
           - delay: "00:30:00"
+
+  # The room empties while something plays: pause it. Nothing resumes it. Off unless the
+  # "pauses when the room empties" switch is on (see the note on it). The state trigger fires
+  # only on a real on -> off, so a restart or an unavailable blip never counts as empty.
+  - id: theater_pause_when_empty
+    alias: "Theater: pause when the room has been empty for 15 minutes"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+        from: "on"
+        to: "off"
+        for: "00:15:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theater_pause_when_empty
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plezy_apple_tv',
+              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count > 0 }}
+    actions:
+      - action: script.theater_pause_playback
+
+  # Someone walks into a dark, empty room: a low amber glow so they can find a seat; it goes
+  # out when the room is empty again for five minutes (or after an hour), unless the lights
+  # have since been changed (a movie, lights up) - the brightness check tells.
+  - id: theater_aisle_glow_on_entry
+    alias: "Theater: aisle glow when someone walks in"
+    # restart: a new entry after a long empty spell replaces a cleanup still waiting from before.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theater_auto_lights
+        state: "on"
+      # The room was empty for a while (not a flap), and everything is dark and idle.
+      - condition: template
+        value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() > 600 }}"
+      - condition: state
+        entity_id: [light.media_room_downlights, light.home_theater_accent_lights, light.home_theater_wled]
+        state: "off"
+      - condition: template
+        value_template: >-
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plezy_apple_tv',
+              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count == 0 }}
+    actions:
+      - action: light.turn_on
+        target: { entity_id: light.home_theater_accent_lights }
+        data: { brightness_pct: 15, rgb_color: [255, 120, 40], transition: 2 }
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+            to: "off"
+            for: "00:05:00"
+        timeout: "01:00:00"
+        continue_on_timeout: true
+      # Only when the room is really empty (not merely an hour gone by) and auto-lights is still on.
+      - if:
+          - condition: state
+            entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+            state: "off"
+          - condition: state
+            entity_id: input_boolean.theater_auto_lights
+            state: "on"
+          - condition: state
+            entity_id: light.home_theater_accent_lights
+            state: "on"
+          - condition: numeric_state
+            entity_id: light.home_theater_accent_lights
+            attribute: brightness
+            above: 30
+            below: 46
+        then:
+          - action: light.turn_off
+            target: { entity_id: light.home_theater_accent_lights }
+            data: { transition: 3 }
 
   # The Apple TV integration sometimes stops answering (pyatv loses its remote-control channel),
   # and then nothing can wake the projector. Reload it when the Apple TV has been unavailable for
