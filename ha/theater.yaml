@@ -1177,7 +1177,12 @@ automation:
               # Lights only: the Intermission scene is what puts the snack-bar screen on the panel,
               # and a plain pause should not do that. The Intermission button still does.
               - action: script.theater_lights_intermission
-          - conditions: { condition: trigger, id: stopped }
+          - conditions:
+              - { condition: trigger, id: stopped }
+              # After All off, a player going idle must not bring the lights back up.
+              - condition: not
+                conditions:
+                  - { condition: state, entity_id: input_select.theater_scene, state: "Off" }
             sequence:
               # Lights only: the music player is left alone (see theater_lights_bright).
               - action: script.theater_lights_bright
