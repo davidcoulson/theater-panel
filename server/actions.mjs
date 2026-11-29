@@ -363,6 +363,7 @@ export function prerollUrl() {
 export function wantsPreroll(body = {}) {
   if (!config.preroll.url || !config.preroll.enabled) return false;
   if (body.preroll === true || body.preroll === false) return body.preroll;
+  if (Number(body.offset) > 0) return false; // resuming mid-film: no fanfare unless the caller asks for one
   return !(config.preroll.moviesOnly && body.type === 'episode');
 }
 
