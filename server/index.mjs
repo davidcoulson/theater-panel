@@ -36,6 +36,7 @@ import { versions } from './version.mjs';
 import * as hass from './hass.mjs';
 import * as gameLights from './gamelights.mjs';
 import * as nexroll from './nexroll.mjs';
+import * as mcp from './mcp.mjs';
 import QRCode from 'qrcode';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -800,6 +801,11 @@ const server = createServer(async (req, res) => {
     if (path === '/guest' || path === '/guest/') return serveFile(res, join(WEB, 'guest.html'));
     if (path === '/marquee' || path === '/marquee/') return serveFile(res, join(WEB, 'marquee.html'));
 
+    if (path === '/api/mcp') {
+      // No server-sent stream: a GET is refused the way the MCP spec says to.
+      if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return; }
+      return mcp.handle(res, await readBody(req));
+    }
     if (path.startsWith('/api/')) {
       for (const [method, re, fn] of routes) {
         const m = path.match(re);
