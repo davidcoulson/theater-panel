@@ -12,30 +12,34 @@ const day = (d) => new Date(d).toLocaleDateString('en-US', { weekday: 'long', mo
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const named = (it) => (it.showTitle ? `${it.showTitle} S${it.season}E${it.episode} "${it.title}"` : `${it.title}${it.year ? ` (${it.year})` : ''}`);
 const list = (label, items) => (items.length ? `${label} (${items.length}): ${items.slice(0, CAP).join('; ')}${items.length > CAP ? '; and more' : ''}.` : '');
+// kind=tv or kind=movies narrows a view; anything else keeps both.
+const isTv = (it) => Boolean(it.showTitle) || it.mediaType === 'tv' || it.kind === 'tv' || ['show', 'season', 'episode'].includes(it.type);
+const only = (kind) => (it) => (kind === 'tv' ? isTv(it) : kind === 'movies' ? !isTv(it) : true);
+const what = (kind) => (kind === 'tv' ? ' (TV only)' : kind === 'movies' ? ' (movies only)' : '');
 const joined = (parts, empty) => parts.filter(Boolean).join('\n') || empty;
 
 const VIEWS = {
-  async watchlist() {
-    const items = (await plex.watchlist()) || [];
+  async watchlist({ kind } = {}) {
+    const items = ((await plex.watchlist()) || []).filter(only(kind));
     const name = (it) => `${it.title} (${it.year || '?'}, ${it.mediaType === 'tv' ? 'show' : 'movie'})`;
     return joined([
       list('In Plex and not watched yet, ready to play', items.filter((it) => it.owned && !it.watched).map(name)),
       list('In Plex, already watched', items.filter((it) => it.owned && it.watched).map(name)),
       list('On the watchlist but not in Plex yet', items.filter((it) => !it.owned).map(name)),
-    ], 'The Plex watchlist is empty, or no Plex account is signed in on the panel.');
+    ], kind === 'tv' || kind === 'movies' ? `Nothing on the Plex watchlist${what(kind)}.` : 'The Plex watchlist is empty, or no Plex account is signed in on the panel.');
   },
-  async continue_watching() {
-    const deck = await plex.onDeck(12);
-    return list('Continue watching, most recent first', deck.map((it) => {
+  async continue_watching({ kind } = {}) {
+    const deck = (await plex.onDeck(30)).filter(only(kind)).slice(0, 12);
+    return list(`Continue watching${what(kind)}, most recent first`, deck.map((it) => {
       const left = it.viewOffset && it.duration ? `, ${Math.round((it.duration - it.viewOffset) / 60000)} minutes left` : '';
       return `${named(it)}${left}`;
-    })) || 'Nothing is in progress.';
+    })) || `Nothing is in progress${what(kind)}.`;
   },
-  async just_added() {
-    const recent = await plex.recentlyAdded(20);
-    return list('Added to Plex lately, newest first', recent.map((it) => `${named(it)}, added ${day(it.addedAt * 1000)}`)) || 'Nothing new in Plex.';
+  async just_added({ kind } = {}) {
+    const recent = (await plex.recentlyAdded(40)).filter(only(kind)).slice(0, 20);
+    return list(`Added to Plex lately${what(kind)}, newest first`, recent.map((it) => `${named(it)}, added ${day(it.addedAt * 1000)}`)) || `Nothing new in Plex${what(kind)}.`;
   },
-  async schedule({ days_back: back = 1, days_ahead: ahead = 2 } = {}) {
+  async schedule({ days_back: back = 1, days_ahead: ahead = 2, kind } = {}) {
     if (!arrs.configured()) return 'Sonarr and Radarr are not connected to the panel.';
     back = Math.min(Number(back) || 0, 14); ahead = Math.min(Number(ahead) || 1, 14);
     const { events } = await arrs.calendar(back, ahead);
@@ -44,7 +48,7 @@ const VIEWS = {
     const days = new Map();
     for (const e of events) {
       const at = e.at || `${e.date}T12:00:00`;
-      if (dayKey(at) < lo || dayKey(at) > hi) continue;
+      if (dayKey(at) < lo || dayKey(at) > hi || !only(kind)(e)) continue;
       const got = e.hasFile ? 'downloaded' : 'not downloaded yet';
       const line = e.kind === 'tv'
         ? `${e.title} S${e.season}E${e.episode}${e.name ? ` "${e.name}"` : ''}${e.network ? ` on ${e.network}` : ''}, ${got}${e.pick === 'watching' ? ', a show the house is watching' : ''}${e.premiere ? ', premiere' : ''}${e.finale ? `, ${e.finale} finale` : ''}`
@@ -74,11 +78,13 @@ const TOOL = {
     + 'view=just_added: what arrived in Plex lately. '
     + 'view=schedule: episodes and movie releases a day at a time from Sonarr and Radarr, with whether each was downloaded '
     + '(use it for "what came in last night", "what\'s on tonight", "when is the next episode of X" for shows the house follows). '
-    + 'view=requests: titles the house asked for and how far along each is.',
+    + 'view=requests: titles the house asked for and how far along each is. '
+    + 'When the person asks only about episodes, shows or TV, pass kind=tv; only about films or movies, kind=movies.',
   inputSchema: {
     type: 'object',
     properties: {
       view: { type: 'string', enum: Object.keys(VIEWS) },
+      kind: { type: 'string', enum: ['all', 'tv', 'movies'], description: 'all views but requests: tv = shows and episodes only, movies = films only, default all' },
       days_back: { type: 'integer', minimum: 0, maximum: 14, description: 'schedule only: days before today, default 1' },
       days_ahead: { type: 'integer', minimum: 1, maximum: 14, description: 'schedule only: days after today, default 2' },
     },
