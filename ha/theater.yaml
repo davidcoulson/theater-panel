@@ -62,9 +62,10 @@ script:
     alias: "Theater: Pre-show"
     icon: mdi:music
     sequence:
-      # If the picture was blanked (projector picture off), bring it back.
-      - action: script.theater_projector_light_on
-        data: { projector: media_player.theater_projector }
+      # If the picture was blanked (projector picture off), bring it back. Started, not waited
+      # for: it can wait 90 s on a booting projector, and the lights must not wait with it.
+      - action: script.turn_on
+        target: { entity_id: script.theater_projector_light_on }
         continue_on_error: true
       - action: light.turn_on
         target: { entity_id: light.media_room_downlights }
@@ -86,9 +87,10 @@ script:
     # queue rather than drop the second call.
     mode: queued
     sequence:
-      # If the picture was blanked (projector picture off), bring it back.
-      - action: script.theater_projector_light_on
-        data: { projector: media_player.theater_projector }
+      # If the picture was blanked (projector picture off), bring it back. Started, not waited
+      # for: it can wait 90 s on a booting projector, and the lights must not wait with it.
+      - action: script.turn_on
+        target: { entity_id: script.theater_projector_light_on }
         continue_on_error: true
       # Stop pre-show music; the movie has the room now.
       - action: media_player.media_pause
@@ -203,6 +205,12 @@ script:
       - action: media_player.media_stop
         target: { entity_id: media_player.home_theater_2 }
         continue_on_error: true
+      # A film in an app on the projector itself (Plezy, SmartTube) is out of the Apple TV's reach,
+      # and an Apple TV that is already asleep sends no standby: pause and darken the picture here.
+      - action: script.theater_pause_playback
+        continue_on_error: true
+      - action: script.theater_projector_light_off
+        continue_on_error: true
       # Turning the Apple TV off sends HDMI-CEC standby to the projector.
       - action: media_player.turn_off
         target: { entity_id: media_player.home_theater }
@@ -260,16 +268,11 @@ script:
                 {{ 'button.jbl_bar_1300mk2_hdmi'
                    if states('sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing').startswith('HDMI')
                    else 'button.jbl_bar_1300mk2_tv' }}
-          - wait_for_trigger:
-              - trigger: state
-                entity_id: media_player.jbl_bar_1300mk2
-                to: playing
+          # wait_template, not wait_for_trigger: a short clip can start (or end) before the wait begins.
+          - wait_template: "{{ is_state('media_player.jbl_bar_1300mk2', 'playing') }}"
             timeout: "00:00:20"
             continue_on_timeout: true
-          - wait_for_trigger:
-              - trigger: state
-                entity_id: media_player.jbl_bar_1300mk2
-                from: playing
+          - wait_template: "{{ not is_state('media_player.jbl_bar_1300mk2', 'playing') }}"
             timeout: "00:15:00"
             continue_on_timeout: true
           - action: button.press
@@ -291,15 +294,10 @@ script:
       - condition: state
         entity_id: input_select.theater_scene
         state: [Movie time, Intermission]
-      - action: light.turn_on
-        target: { entity_id: light.media_room_downlights }
-        data:
-          brightness_pct: 55
-          color_temp_kelvin: 2700
-          transition: "{{ seconds | default(90) | int }}"
+      # Accents only, warm white: the downlights are too bright after a film.
       - action: light.turn_on
         target: { entity_id: light.home_theater_accent_lights }
-        data: { brightness_pct: 30, rgb_color: [255, 150, 70], transition: "{{ seconds | default(90) | int }}" }
+        data: { brightness_pct: 100, rgb_color: [255, 170, 90], transition: "{{ seconds | default(90) | int }}" }
       - action: input_select.select_option
         target: { entity_id: input_select.theater_scene }
         data: { option: Lights up }
@@ -353,11 +351,12 @@ script:
     alias: "Theater: lights up (lights only)"
     mode: queued
     sequence:
+      # Accents only, warm white: the downlights are too bright after a show.
       - action: light.turn_on
-        target: { entity_id: light.media_room_downlights }
-        data: { brightness_pct: 100, color_temp_kelvin: 4000, transition: 4 }
+        target: { entity_id: light.home_theater_accent_lights }
+        data: { brightness_pct: 100, rgb_color: [255, 170, 90], transition: 4 }
       - action: light.turn_off
-        target: { entity_id: [light.home_theater_accent_lights, light.home_theater_wled] }
+        target: { entity_id: light.home_theater_wled }
 
   theater_aisle_glow:
     alias: "Theater: Aisle glow"
@@ -401,7 +400,7 @@ script:
         then:
           - action: persistent_notification.create
             data:
-              title: Theater panel
+              title: 🎞️ Theater panel
               message: >-
                 Playback needs the Plex client entity for the Apple TV. In Plex on the Apple TV turn on
                 Settings > Advanced > Allow remote control (Advertise as player), open Plex, press
@@ -458,7 +457,7 @@ script:
             then:
               - action: persistent_notification.create
                 data:
-                  title: Theater panel
+                  title: 🎞️ Theater panel
                   message: >-
                     The projector did not come on within 90 s, so nothing was started. The Apple TV wakes it
                     over HDMI-CEC: check the Apple TV is reachable and ENTITY_PROJECTOR is the projector's ADB entity.
@@ -468,6 +467,8 @@ script:
         target: { entity_id: "{{ projector }}" }
         data:
           command: "am start -a android.intent.action.VIEW -d '{{ uri }}' {{ package }}"
+      # Same settle as theater_projector_app: lighting the picture mid-launch can land on HDMI 1.
+      - delay: "00:00:02"
       - action: script.theater_movie_time
 
   # The official Plex app on the projector: wake it, open Plex over ADB, give it a moment, then send
@@ -502,7 +503,7 @@ script:
             then:
               - action: persistent_notification.create
                 data:
-                  title: Theater panel
+                  title: 🎞️ Theater panel
                   message: >-
                     The projector did not come on within 90 s, so Plex was not started. The Apple TV wakes it
                     over HDMI-CEC: check the Apple TV is reachable and ENTITY_PROJECTOR is the projector's ADB entity.
@@ -608,13 +609,28 @@ script:
         then:
           - action: persistent_notification.create
             data:
-              title: Theater panel
+              title: 🎞️ Theater panel
               message: "Can't switch the projector to {{ source }}: set ENTITY_PROJECTOR to the projector's ADB entity (and use Apple TV or HDMI 1-4)."
           - stop: Projector not configured
       - action: select.select_option
         target: { entity_id: select.home_theater_aurora_pro_projector_nexigo_aurora_pro_input }
         data:
           option: "HDMI {{ hw | int - 4 }}"
+
+  # Game consoles share the Orei HDMI switch, which feeds projector HDMI 2.
+  theater_game_source:
+    alias: "Theater: game source"
+    fields:
+      console: { example: XBox, description: "Orei input: XBox, Switch, Retro or Wii" }
+    sequence:
+      - action: select.select_option
+        target: { entity_id: select.orei_ukm_401_10_2_4_13_input }
+        data:
+          option: "{{ console }}"
+      - action: select.select_option
+        target: { entity_id: select.home_theater_aurora_pro_projector_nexigo_aurora_pro_input }
+        data:
+          option: HDMI 2
 
   # Picture mode is the `picture_mode` global setting; writing it makes the projector's TV
   # settings service apply the mode (verified: each mode loads its own backlight, colour
@@ -636,7 +652,7 @@ script:
         then:
           - action: persistent_notification.create
             data:
-              title: Theater panel
+              title: 🎞️ Theater panel
               message: "Can't set the projector to {{ mode }}: set ENTITY_PROJECTOR to the projector's ADB entity (modes: Cinema, Cinema Pro, Standard, Brightest, Game)."
           - stop: Projector not configured
       - action: select.select_option
@@ -672,7 +688,7 @@ script:
             then:
               - action: persistent_notification.create
                 data:
-                  title: Theater panel
+                  title: 🎞️ Theater panel
                   message: >-
                     The projector did not come on within 90 s, so the app was not opened. The Apple TV wakes it
                     over HDMI-CEC: check the Apple TV is reachable and ENTITY_PROJECTOR is the projector's ADB entity.
@@ -698,6 +714,9 @@ intent_script:
   TheaterPlay:
     description: "Play something from Plex in the theater"
     action:
+      # Nobody in the room: do not start anything (a kitchen kiosk started a show here, 2026-12-03).
+      - condition: template
+        value_template: "{{ not is_state('binary_sensor.theater_someone_here', 'off') }}"
       - action: esphome.theater_panel_voice
         data: { intent: play, query: "{{ title }}", name: "", route: "" }
       - wait_for_trigger:
@@ -708,8 +727,10 @@ intent_script:
     # The speech template cannot see the script's variables, so it reads the sensor itself.
     speech:
       text: >-
+        {% if is_state('binary_sensor.theater_someone_here', 'off') %}Nobody is in the theater, so I did not start anything.{% else %}
         {% set a = states('sensor.home_theater_theater_panel_voice_answer') %}
         {{ a if a not in ['…', '', 'unknown', 'unavailable'] else 'The theater panel did not answer' }}
+        {% endif %}
 
   TheaterScene:
     description: "Run one of the theater's scenes"
@@ -722,6 +743,9 @@ intent_script:
   TheaterSurprise:
     description: "Let the panel pick something and start it"
     action:
+      # Nobody in the room: do not start anything (a kitchen kiosk started a show here, 2026-12-03).
+      - condition: template
+        value_template: "{{ not is_state('binary_sensor.theater_someone_here', 'off') }}"
       - action: esphome.theater_panel_voice
         data: { intent: mystery, query: "", name: "", route: "" }
       - wait_for_trigger:
@@ -731,8 +755,10 @@ intent_script:
         timeout: "00:00:15"
     speech:
       text: >-
+        {% if is_state('binary_sensor.theater_someone_here', 'off') %}Nobody is in the theater, so I did not start anything.{% else %}
         {% set a = states('sensor.home_theater_theater_panel_voice_answer') %}
         {{ a if a not in ['…', '', 'unknown', 'unavailable'] else 'I could not find anything to watch' }}
+        {% endif %}
 
   TheaterScreen:
     description: "Move the theater panel to one of its screens"
@@ -756,7 +782,7 @@ automation:
       - action: persistent_notification.create
         data:
           notification_id: theater_panel_update
-          title: Theater panel update
+          title: 🎞️ Theater panel update
           message: >-
             A newer panel image is on GHCR ({{ trigger.event.data.image | default('ghcr.io/davidcoulson/theater-panel:latest') }}).
             On Unraid: /usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container theater-panel
@@ -832,6 +858,10 @@ automation:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Projector offline"
+          data:
+            notification_icon: mdi:projector-off
+            notification_icon_color: '#ffffff'
+            color: '#ff9800'
           message: >-
             The theater projector dropped off the network at
             {{ as_timestamp(trigger.to_state.last_changed) | timestamp_custom('%-I:%M %p') }}.
@@ -860,6 +890,10 @@ automation:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Projector back online"
+          data:
+            notification_icon: mdi:projector
+            notification_icon_color: '#ffffff'
+            color: '#388e3c'
           message: >-
             The theater projector booted at
             {{ as_timestamp(trigger.to_state.state) | timestamp_custom('%-I:%M %p') }}.
@@ -921,12 +955,15 @@ automation:
       - condition: state
         entity_id: switch.home_theater_aurora_pro_projector_nexigo_aurora_pro_picture
         state: "on"
+      # The last clause is a catch-all: room empty for two hours, whatever app is showing (SmartTube included,
+      # but only after 20 min without a remote press, below). SmartTube is not in the shorter rules: a video
+      # plays without key presses and a still viewer reads as an empty room.
       - condition: template
         value_template: >-
           {% set showing = states.sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing %}
           {% set atv = states.media_player.home_theater %}
           {% set eye = states.binary_sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_eye_protection %}
-          {% set radar = states.binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence %}
+          {% set radar = states.binary_sensor.home_theater_sextant_people_occupancy %}
           {% if showing is none or showing.state in ['unavailable', 'unknown'] or atv is none %}
             false
           {% else %}
@@ -937,10 +974,18 @@ automation:
                 and states('sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_laser_temperature') | float(999) < 113)
                or (showing.state in ['Projectivy', 'io.coulson.tplauncher'] and showing_for > 1200)
                or (showing.state is match('HDMI 1( |$)') and showing_for > 600
-                   and ((atv.state in ['paused', 'idle'] and quiet_for > 3600)
+                   and ((atv.state in ['paused', 'idle'] and quiet_for > 3600
+                         and not is_state('media_player.plex_plezy_apple_tv', 'playing')
+                         and not is_state('media_player.plex_strimr_tvos', 'playing'))
                         or (atv.state == 'off' and atv_for > 600)))
                or (radar is not none and radar.state == 'off' and (now() - radar.last_changed).total_seconds() > 600
                    and (showing.state in ['Projectivy', 'io.coulson.tplauncher'] or showing.state is match('HDMI 1( |$)'))
+                   and atv.state not in ['playing', 'unavailable', 'unknown']
+                   and not is_state('media_player.plex_plezy_aurora_pro', 'playing')
+                   and not is_state('media_player.plex_plex_for_android_tv_aurora_pro_mkii', 'playing')
+                   and not is_state('media_player.plex_plezy_apple_tv', 'playing')
+                   and not is_state('media_player.plex_strimr_tvos', 'playing'))
+               or (radar is not none and radar.state == 'off' and (now() - radar.last_changed).total_seconds() > 7200
                    and atv.state not in ['playing', 'unavailable', 'unknown']
                    and not is_state('media_player.plex_plezy_aurora_pro', 'playing')
                    and not is_state('media_player.plex_plex_for_android_tv_aurora_pro_mkii', 'playing')
@@ -951,18 +996,23 @@ automation:
       - if:
           - condition: state
             entity_id: sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing
-            state: ["Projectivy", "io.coulson.tplauncher"]
+            state: ["Projectivy", "io.coulson.tplauncher", "SmartTube"]
         then:
           # Nothing in HA sees remote presses; ask Android when the last one was. No match
           # (a changed dump, a failed read) parses as 0 ms ago and keeps the projector on.
           - action: androidtv.adb_command
             target: { entity_id: media_player.theater_projector }
             data:
-              command: "dumpsys power | grep -o 'mLastUserActivityTime=.*'"
-          - condition: template
-            value_template: >-
-              {{ (state_attr('media_player.theater_projector', 'adb_response') | default('', true)
-                  | regex_findall('mLastUserActivityTime=\\d+ \\((\\d+) ms ago\\)') | first | default(0) | int(0)) > 1200000 }}
+              command: "dumpsys power | grep -o 'mLastUserActivityTime=.*' || echo none"
+          # A failed condition step in here would only end this block and the standby below would
+          # still run, so stop the whole run.
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ (state_attr('media_player.theater_projector', 'adb_response') | default('', true)
+                      | regex_findall('mLastUserActivityTime=\\d+ \\((\\d+) ms ago\\)') | first | default(0) | int(0)) <= 1200000 }}
+            then:
+              - stop: "Remote used in the last 20 minutes (or the read failed)"
       - action: script.theater_projector_power_off
         data:
           projector: media_player.theater_projector
@@ -977,6 +1027,10 @@ automation:
           - action: notify.mobile_app_davids_iphone
             data:
               title: "Projector would not go dark"
+              data:
+                notification_icon: mdi:projector
+                notification_icon_color: '#ffffff'
+                color: '#ff9800'
               message: >-
                 The theater projector is still showing
                 {{ states('sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing') }}
@@ -992,7 +1046,7 @@ automation:
     mode: single
     triggers:
       - trigger: state
-        entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+        entity_id: binary_sensor.home_theater_sextant_people_occupancy
         from: "on"
         to: "off"
         for: "00:15:00"
@@ -1002,8 +1056,8 @@ automation:
         state: "on"
       - condition: template
         value_template: >-
-          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii',
-              'media_player.plex_plezy_apple_tv', 'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count > 0 }}
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii', 'media_player.plex_plezy_apple_tv',
+              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count > 0 }}
     actions:
       - action: script.theater_pause_playback
 
@@ -1016,7 +1070,7 @@ automation:
     mode: restart
     triggers:
       - trigger: state
-        entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+        entity_id: binary_sensor.home_theater_sextant_people_occupancy
         from: "off"
         to: "on"
     conditions:
@@ -1031,15 +1085,15 @@ automation:
         state: "off"
       - condition: template
         value_template: >-
-          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii',
-              'media_player.plex_plezy_apple_tv', 'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count == 0 }}
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii', 'media_player.plex_plezy_apple_tv',
+              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count == 0 }}
     actions:
       - action: light.turn_on
         target: { entity_id: light.home_theater_accent_lights }
         data: { brightness_pct: 15, rgb_color: [255, 120, 40], transition: 2 }
       - wait_for_trigger:
           - trigger: state
-            entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+            entity_id: binary_sensor.home_theater_sextant_people_occupancy
             to: "off"
             for: "00:05:00"
         timeout: "01:00:00"
@@ -1047,7 +1101,7 @@ automation:
       # Only when the room is really empty (not merely an hour gone by) and auto-lights is still on.
       - if:
           - condition: state
-            entity_id: binary_sensor.home_theater_apollo_r_pro_1_f5eff0_ld2450_presence
+            entity_id: binary_sensor.home_theater_sextant_people_occupancy
             state: "off"
           - condition: state
             entity_id: input_boolean.theater_auto_lights
@@ -1079,6 +1133,11 @@ automation:
     actions:
       - action: homeassistant.reload_config_entry
         target: { entity_id: media_player.home_theater }
+      - action: persistent_notification.create
+        data:
+          notification_id: theater_apple_tv_reload
+          title: "📺 Apple TV reloaded"
+          message: "The Apple TV stopped answering for 5 minutes at {{ now().strftime('%-I:%M %p') }}, so its integration was reloaded."
 
   # The Android Debug Bridge integration can take many minutes to notice the projector has booted.
   # Give it a nudge once the projector is awake: when the Apple TV comes on (its HDMI-CEC wakes the
@@ -1130,12 +1189,13 @@ automation:
     mode: restart
     triggers:
       - trigger: state
-        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
+        # theater_projector: apps on the projector itself (SmartTube) that publish a media session
+        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii, media_player.theater_projector]
         to: playing
         for: "00:00:02"
         id: playing
       - trigger: state
-        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
+        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii, media_player.theater_projector]
         to: paused
         for: "00:00:10"
         id: paused
@@ -1146,15 +1206,27 @@ automation:
         for: "00:00:20"
         id: stopped
       - trigger: state
-        entity_id: [media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
+        entity_id: [media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii, media_player.theater_projector]
         from: [playing, paused]
         to: [idle, standby, "off", unavailable]
+        for: "00:00:20"
+        id: stopped
+      # Back on the launcher (io.coulson.tplauncher) the projector reports paused, so treat it as stopped.
+      - trigger: state
+        entity_id: media_player.theater_projector
+        attribute: app_id
+        to: io.coulson.tplauncher
         for: "00:00:20"
         id: stopped
     conditions:
       - condition: state
         entity_id: input_boolean.theater_auto_lights
         state: "on"
+      # The launcher's media session is not playback.
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'stopped' or trigger.entity_id != 'media_player.theater_projector'
+             or state_attr('media_player.theater_projector', 'app_id') != 'io.coulson.tplauncher' }}
     actions:
       - choose:
           - conditions: { condition: trigger, id: playing }
@@ -1163,17 +1235,35 @@ automation:
               - action: input_select.select_option
                 target: { entity_id: input_select.theater_scene }
                 data: { option: Movie time }
-          - conditions: { condition: trigger, id: paused }
+          - conditions:
+              - { condition: trigger, id: paused }
+              # All off pauses the film; that pause must not bring the intermission lights up.
+              - condition: not
+                conditions:
+                  - { condition: state, entity_id: input_select.theater_scene, state: "Off" }
             sequence:
               # Lights only: the Intermission scene is what puts the snack-bar screen on the panel,
               # and a plain pause should not do that. The Intermission button still does.
               - action: script.theater_lights_intermission
           - conditions:
               - { condition: trigger, id: stopped }
-              # After All off, a player going idle must not bring the lights back up.
+              # After All off, a player going idle must not bring the lights back up. Already
+              # "Lights up" means the slow curtain is fading them in: don't snap them to full.
               - condition: not
                 conditions:
-                  - { condition: state, entity_id: input_select.theater_scene, state: "Off" }
+                  - { condition: state, entity_id: input_select.theater_scene, state: ["Off", "Lights up"] }
+              # Leaving a projector app for the Apple TV stops one player while another plays.
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id:
+                      - media_player.home_theater
+                      - media_player.plex_plezy_aurora_pro
+                      - media_player.theater_projector
+                      - media_player.plex_plezy_apple_tv
+                      - media_player.plex_strimr_tvos
+                    match: any
+                    state: playing
             sequence:
               # Lights only: the music player is left alone (see theater_lights_bright).
               - action: script.theater_lights_bright
@@ -1194,10 +1284,18 @@ automation:
         entity_id: sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_temperature
         above: 170   # °F (77 °C): well above anything seen in play (the card is watercooled)
         for: "00:02:00"
+    conditions:
+      - alias: Skip re-alerts after a reconnect (unavailable -> same value)
+        condition: template
+        value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
     actions:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Gaming PC running hot"
+          data:
+            notification_icon: mdi:thermometer-alert
+            notification_icon_color: '#ffffff'
+            color: '#c62828'
           message: >-
             The 4090 has been over 170 °F for two minutes
             ({{ states('sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_temperature') | float | round }} °F
@@ -1215,10 +1313,22 @@ automation:
           {% set t = state_attr('sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_memory_used', 'memory_total_bytes') | float(0) %}
           {{ t > 0 and u / t > 0.92 }}
         for: "00:02:00"
+    conditions:
+      # Strata's loaded model holds ~92% of the 4090 by design (more while it reads a picture), so that isn't a game.
+      # "not on" rather than "off": the sensor goes unavailable, not off, when Strata is down.
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: binary_sensor.strata_10_2_3_62_model_loaded
+            state: "on"
     actions:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Gaming PC VRAM nearly full"
+          data:
+            notification_icon: mdi:memory
+            notification_icon_color: '#ffffff'
+            color: '#ff9800'
           message: >-
             {{ states('sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_memory_used') | float | round(1) }} GB of
             {{ (state_attr('sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_memory_used', 'memory_total_bytes') | float / 1073741824) | round }} GB in use
@@ -1238,10 +1348,17 @@ automation:
     conditions:
       - condition: template
         value_template: "{{ states('sensor.home_theater_theater_panel_game') not in ['', 'unknown', 'unavailable'] }}"
+      - alias: Skip re-alerts after a reconnect (unavailable -> same value)
+        condition: template
+        value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
     actions:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Frame rate has dropped"
+          data:
+            notification_icon: mdi:speedometer-slow
+            notification_icon_color: '#ffffff'
+            color: '#ff9800'
           message: >-
             {{ states('sensor.home_theater_theater_panel_game') }} has been under 60 fps for two minutes
             ({{ states('sensor.unfinished_basement_unraid_vms_windows_11_fps') | float | round }} fps, GPU {{ states('sensor.unfinished_basement_unraid_vms_windows_11_gpu_0_utilization') }}%,
@@ -1265,6 +1382,10 @@ automation:
       - action: notify.mobile_app_davids_iphone
         data:
           title: "Gaming PC not answering"
+          data:
+            notification_icon: mdi:desktop-tower-monitor
+            notification_icon_color: '#ffffff'
+            color: '#c62828'
           message: >-
             Unraid says the Windows VM is running, but its guest agent has not answered for
             three minutes. It may have hung; the panel's power menu can restart it.
@@ -1272,6 +1393,32 @@ automation:
 # When the Apple TV last went to or from anything but paused and idle, so the watchdog's hour
 # runs across a pause that turns into the screensaver (the entity's last_changed restarts it).
 template:
+  # Someone is in the theater: Sextant sees a person, the ecobee room sensor sees movement, a known
+  # phone or watch was near the panel in the last 10 minutes, or the panel was touched in that time.
+  # A voice conversation on one of the room's own satellites (now, or in the last 2 minutes) counts too,
+  # so someone in the room can always ask; a request from another room cannot start things here unseen.
+  # Voice "play ..." and "surprise me" do nothing while this is off.
+  - binary_sensor:
+      - name: "Theater someone here"
+        unique_id: theater_someone_here
+        device_class: occupancy
+        state: >-
+          {% set near = states.sensor.home_theater_panel_known_devices_near %}
+          {% set tap = states('sensor.home_theater_panel_last_interaction') | as_datetime(none) %}
+          {% set talking = namespace(here=false) %}
+          {% for e in ['sensor.amzn_echo_dot_3rd_gen_ks_voice_satellite', 'sensor.home_theater_panel_voice_satellite'] %}
+            {% set sat = states[e] %}
+            {% if sat is not none and sat.state not in ['unknown', 'unavailable']
+                  and (sat.state != 'idle' or (now() - sat.last_changed).total_seconds() < 120) %}
+              {% set talking.here = true %}
+            {% endif %}
+          {% endfor %}
+          {{ talking.here
+             or is_state('binary_sensor.home_theater_sextant_people_occupancy', 'on')
+             or is_state('binary_sensor.media_room_occupancy', 'on')
+             or (near is not none and (near.state not in ['', 'unknown', 'unavailable']
+                 or (now() - near.last_changed).total_seconds() < 600))
+             or (tap is not none and (now() - tap).total_seconds() < 600) }}
   - triggers:
       - trigger: state
         entity_id: media_player.home_theater
