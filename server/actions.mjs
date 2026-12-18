@@ -95,13 +95,13 @@ export async function runAction(ha, body) {
         return run;
       }
       if (config.playTarget === 'plex') {
-        // The official Plex app on the projector: open it over ADB, then play through its Plex client.
+        // The official Plex app on the projector: HA opens it, then sends its own watch link over ADB (the app
+        // can't be driven as a Plex client). offset is in seconds; without one it starts from the beginning.
+        const item = encodeURIComponent(`server://${await plex.machineId()}/com.plexapp.plugins.library/library/metadata/${Number(body.ratingKey)}`);
+        const at = Math.round((body.offset || 0) / 1000);
         return script(ha, 'play_projector_plex', {
           projector: e.projector, apple_tv: e.appleTv, package: config.projectorPlexPackage,
-          plex_player: e.projectorPlexPlayer,
-          rating_key: String(body.ratingKey),
-          media_type: body.type === 'episode' ? 'episode' : 'movie',
-          offset: Math.round((body.offset || 0) / 1000),
+          uri: `plex://watch/video?uri=${item}${at ? `&offset=${at}` : ''}`,
         });
       }
       return script(ha, 'play_plex', {

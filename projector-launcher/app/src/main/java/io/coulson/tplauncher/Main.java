@@ -24,7 +24,7 @@ public class Main extends Activity {
     // name, kind (package or tv input id), icon
     static final String[][] APPS = {
         {"YouTube", "app:org.smarttube.stable", "yt"},
-        {"Plex", "app:com.edde746.plezy", "plex"},
+        {"Plex", "app:com.plexapp.android", "plex"},
         {"Movie night", "night:", "night"},
     };
     // Shown until the theater-panel server answers; then its input list (Apple TV, Windows, consoles) replaces them.

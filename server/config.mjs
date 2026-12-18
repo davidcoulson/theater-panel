@@ -169,7 +169,7 @@ function build(env) {
   // Where Play sends a title:
   //   appletv  - the Apple TV's Plex app (HA's Plex client for it)
   //   plezy    - Plezy on the projector, opened with a plezy://play link over ADB
-  //   plex     - the official Plex app on the projector, driven as a Plex client
+  //   plex     - the official Plex app on the projector, opened with a plex://watch link over ADB
   // "projector" is the old name for plezy.
   playTarget: ['plezy', 'plex', 'projector'].includes(env.PLAY_TARGET) ? (env.PLAY_TARGET === 'projector' ? 'plezy' : env.PLAY_TARGET) : 'appletv',
   plezyPackage: env.PLEZY_PACKAGE || 'com.edde746.plezy',

@@ -470,8 +470,10 @@ script:
           command: "am start -a android.intent.action.VIEW -d '{{ uri }}' {{ package }}"
       - action: script.theater_movie_time
 
-  # The official Plex app on the projector: wake it, open Plex over ADB, then hand the title to
-  # that Plex client the same way the Apple TV's app is driven.
+  # The official Plex app on the projector: wake it, open Plex over ADB, give it a moment, then send
+  # its own watch link (plex://watch/video?uri=<server://machine/...>&offset=<seconds>), which the
+  # panel builds. The app can't be driven as a Plex client, and a link sent before it is up only
+  # shows "Can't Reach Server", which a second link does not clear (2026-12-18).
   theater_play_projector_plex:
     alias: "Theater: play in Plex on the projector"
     icon: mdi:plex
@@ -480,23 +482,13 @@ script:
       projector: { description: "Projector ADB media_player" }
       apple_tv: { description: "Apple TV media_player (wakes the projector over HDMI-CEC)" }
       package: { example: com.plexapp.android }
-      plex_player: { description: "HA's Plex client for the projector" }
-      rating_key: {}
-      media_type: { example: movie }
-      offset: { example: 0 }
+      uri: { example: "plex://watch/video?uri=server%3A%2F%2F<machineIdentifier>%2Fcom.plexapp.plugins.library%2Flibrary%2Fmetadata%2F358614&offset=1200" }
     sequence:
       - if:
           - condition: template
-            value_template: "{{ not projector or not plex_player }}"
+            value_template: "{{ not projector or not uri }}"
         then:
-          - action: persistent_notification.create
-            data:
-              title: Theater panel
-              message: >-
-                Playing in Plex on the projector needs its ADB entity and its Plex client. In Plex on
-                the projector turn on Settings > Remote control, then set "Projector's Plex client" on
-                the panel's settings page.
-          - stop: Not configured
+          - stop: Projector not configured
       - if:
           - condition: template
             value_template: "{{ states(projector) in ['unavailable', 'unknown', 'off'] }}"
@@ -520,15 +512,12 @@ script:
         target: { entity_id: "{{ projector }}" }
         data:
           command: "monkey -p {{ package }} -c android.intent.category.LEANBACK_LAUNCHER 1"
-      - wait_template: "{{ states(plex_player) not in ['unavailable', 'unknown'] }}"
-        timeout: "00:00:40"
-        continue_on_timeout: true
-      - action: media_player.play_media
-        target: { entity_id: "{{ plex_player }}" }
+      # Opened cold, the app took the link after 6 s; an app already open just waits.
+      - delay: "00:00:08"
+      - action: androidtv.adb_command
+        target: { entity_id: "{{ projector }}" }
         data:
-          media_content_type: "{{ media_type | default('movie') }}"
-          media_content_id: >-
-            plex://{{ {'plex_key': rating_key | int, 'offset': offset | default(0) | int} | to_json }}
+          command: "am start -a android.intent.action.VIEW -d '{{ uri }}' {{ package }}"
       - action: script.theater_movie_time
 
   # ---------- projector ----------
@@ -954,6 +943,7 @@ automation:
                    and (showing.state in ['Projectivy', 'io.coulson.tplauncher'] or showing.state is match('HDMI 1( |$)'))
                    and atv.state not in ['playing', 'unavailable', 'unknown']
                    and not is_state('media_player.plex_plezy_aurora_pro', 'playing')
+                   and not is_state('media_player.plex_plex_for_android_tv_aurora_pro_mkii', 'playing')
                    and not is_state('media_player.plex_plezy_apple_tv', 'playing')
                    and not is_state('media_player.plex_strimr_tvos', 'playing')) }}
           {% endif %}
@@ -1012,8 +1002,8 @@ automation:
         state: "on"
       - condition: template
         value_template: >-
-          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plezy_apple_tv',
-              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count > 0 }}
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii',
+              'media_player.plex_plezy_apple_tv', 'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count > 0 }}
     actions:
       - action: script.theater_pause_playback
 
@@ -1041,8 +1031,8 @@ automation:
         state: "off"
       - condition: template
         value_template: >-
-          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plezy_apple_tv',
-              'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count == 0 }}
+          {{ ['media_player.home_theater', 'media_player.plex_plezy_aurora_pro', 'media_player.plex_plex_for_android_tv_aurora_pro_mkii',
+              'media_player.plex_plezy_apple_tv', 'media_player.plex_strimr_tvos'] | select('is_state', 'playing') | list | count == 0 }}
     actions:
       - action: light.turn_on
         target: { entity_id: light.home_theater_accent_lights }
@@ -1129,8 +1119,9 @@ automation:
         target: { entity_id: media_player.theater_projector }
       - delay: "00:01:00"          # don't spin if it is genuinely off
 
-  # Lights follow playback on the Apple TV or on the projector's own Plex client (Plezy, seen by
-  # HA's Plex integration as "Plezy - AURORA PRO"): dark while playing, 30% when paused for a
+  # Lights follow playback on the Apple TV or on the projector's own Plex clients (Plezy and the Plex
+  # app, seen by HA's Plex integration as "Plezy - AURORA PRO" and "Plex for Android (TV) - AURORA PRO
+  # MKII"): dark while playing, 30% when paused for a
   # while, back up when playback ends. The 10 s pause delay stops a quick pause from lighting
   # the room. A Plex client that disappears (unavailable) counts as stopped; the Apple TV does
   # not, because pyatv drops it to unavailable mid-movie (see theater_reload_apple_tv above).
@@ -1139,12 +1130,12 @@ automation:
     mode: restart
     triggers:
       - trigger: state
-        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro]
+        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
         to: playing
         for: "00:00:02"
         id: playing
       - trigger: state
-        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro]
+        entity_id: [media_player.home_theater, media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
         to: paused
         for: "00:00:10"
         id: paused
@@ -1155,7 +1146,7 @@ automation:
         for: "00:00:20"
         id: stopped
       - trigger: state
-        entity_id: media_player.plex_plezy_aurora_pro
+        entity_id: [media_player.plex_plezy_aurora_pro, media_player.plex_plex_for_android_tv_aurora_pro_mkii]
         from: [playing, paused]
         to: [idle, standby, "off", unavailable]
         for: "00:00:20"
