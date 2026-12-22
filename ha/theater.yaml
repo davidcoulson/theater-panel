@@ -660,6 +660,16 @@ script:
         data:
           option: "{{ {2: 'Cinema Home', 8: 'Cinema Pro', 9: 'Standard', 3: 'Brightest', 10: 'Game', 0: 'Custom'}[value | int] }}"
 
+  # The projector's own menu (the hamburger key's: Image Parameters, audio, keystone...), which
+  # apps like Plex take that key for. The broadcast opens it over apps as well as inputs.
+  theater_projector_menu:
+    alias: "Theater: projector picture menu"
+    icon: mdi:tune
+    sequence:
+      - action: androidtv.adb_command
+        target: { entity_id: media_player.theater_projector }
+        data: { command: "am broadcast -a appo.intent.action.SHOW_OSD -n com.xming.xmosd/com.xming.osd.main.HdmiReceiver" }
+
   # Open an app on the projector's own Android (Plex, YouTube...). If the projector is off it is
   # woken first, then the app starts once ADB answers (the projector takes ~30 s to boot).
   theater_projector_app:
