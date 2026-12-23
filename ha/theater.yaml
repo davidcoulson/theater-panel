@@ -968,14 +968,20 @@ automation:
       # The last clause is a catch-all: room empty for two hours, whatever app is showing (SmartTube included,
       # but only after 20 min without a remote press, below). SmartTube is not in the shorter rules: a video
       # plays without key presses and a still viewer reads as an empty room.
+      # Blind (Showing unknown: the plugin lost its shell channel, as on 2026-12-22 when it stayed unknown
+      # all night and the laser stayed on): only the two-hour empty room, and the actions then ask Android
+      # itself, over HA's own ADB, whether anything plays or the remote was used.
       - condition: template
         value_template: >-
           {% set showing = states.sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing %}
           {% set atv = states.media_player.home_theater %}
           {% set eye = states.binary_sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_eye_protection %}
           {% set radar = states.binary_sensor.home_theater_sextant_people_occupancy %}
-          {% if showing is none or showing.state in ['unavailable', 'unknown'] or atv is none %}
+          {% if atv is none %}
             false
+          {% elif showing is none or showing.state in ['unavailable', 'unknown'] %}
+            {{ radar is not none and radar.state == 'off' and (now() - radar.last_changed).total_seconds() > 7200
+               and atv.state not in ['playing', 'unavailable', 'unknown'] }}
           {% else %}
             {% set showing_for = (now() - showing.last_changed).total_seconds() %}
             {% set atv_for = (now() - atv.last_changed).total_seconds() %}
@@ -1023,6 +1029,27 @@ automation:
                       | regex_findall('mLastUserActivityTime=\\d+ \\((\\d+) ms ago\\)') | first | default(0) | int(0)) <= 1200000 }}
             then:
               - stop: "Remote used in the last 20 minutes (or the read failed)"
+        # Blind: also ask Android's media sessions whether anything plays (3) or buffers (6). A failed
+        # read leaves no "playing=" and counts as playing.
+        else:
+          - if:
+              - condition: template
+                value_template: "{{ states('sensor.home_theater_nexigo_aurora_pro_nexigo_aurora_pro_showing') in ['unavailable', 'unknown'] }}"
+            then:
+              - action: androidtv.adb_command
+                target: { entity_id: media_player.theater_projector }
+                data:
+                  command: >-
+                    dumpsys power | grep -o 'mLastUserActivityTime=.*';
+                    echo playing=$(dumpsys media_session | grep -cE 'state=PlaybackState \{state=(3|6),')
+              - if:
+                  - condition: template
+                    value_template: >-
+                      {% set r = state_attr('media_player.theater_projector', 'adb_response') | default('', true) %}
+                      {{ (r | regex_findall('mLastUserActivityTime=\\d+ \\((\\d+) ms ago\\)') | first | default(0) | int(0)) <= 1200000
+                         or (r | regex_findall('playing=(\\d+)') | first | default(1) | int(1)) > 0 }}
+                then:
+                  - stop: "Blind: something plays, the remote was used in the last 20 minutes, or the read failed"
       - action: script.theater_projector_power_off
         data:
           projector: media_player.theater_projector
