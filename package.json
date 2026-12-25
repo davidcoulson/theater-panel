@@ -14,9 +14,9 @@
     "push": "V=$(date +%Y.%-m.%-d).$(git rev-parse --short HEAD) && docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false --build-arg BUILD_VERSION=$V --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%MZ) -t ghcr.io/davidcoulson/theater-panel:latest -t ghcr.io/davidcoulson/theater-panel:$V --output type=image,push=true,oci-mediatypes=false ."
   },
   "dependencies": {
-    "@fontsource/big-shoulders-display": "^5.1.0",
-    "@fontsource/ibm-plex-mono": "^5.1.0",
-    "@fontsource/ibm-plex-sans": "^5.1.0",
+    "@fontsource/big-shoulders-display": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@mdi/js": "^7.4.47",
     "esphome-device": "^0.3.1",
     "htm": "^3.1.1",
