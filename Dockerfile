@@ -1,6 +1,6 @@
 # Theater panel. Plain Node on Alpine, like Strimmer: no build step, no native modules.
 # Pinned by digest for repeatable builds; Dependabot moves the pin as the tag is republished.
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 LABEL org.opencontainers.image.source=https://github.com/davidcoulson/theater-panel
 
 WORKDIR /app
