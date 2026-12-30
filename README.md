@@ -162,7 +162,7 @@ are on the sheet, on the idle screen's first slide, and on the Home Assistant de
 `Tonight` sensor. `/marquee` is a page for a panel outside the room: the poster, the title and
 the showtimes, updated on its own.
 
-**Guest remote**: a chip on the lobby shows a QR that opens a phone page with the basics for the
+**Guest remote**: a button on the Tonight sheet shows a QR that opens a phone page with the basics for the
 evening (pause, skip, volume, the break, the lights) and nothing else. The link lasts the
 evening, or until it is ended from the panel.
 

@@ -5,7 +5,7 @@
 
 import { useState, useEffect } from 'preact/hooks';
 import { html, Icon, Play, Poster } from '../lib/ui.mjs';
-import { get, post, useLoad, useStore, toast, runtime } from '../lib/api.mjs';
+import { get, post, useLoad, useStore, toast, runtime, openGuest } from '../lib/api.mjs';
 
 const at = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const hour12 = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
@@ -45,6 +45,7 @@ export function TonightSheet({ item: given = null, onClose }) {
     <div class="h">
       <div><div class="eyebrow">${plan ? (plan.state === 'scheduled' ? `Tonight at ${at(plan.at)}` : plan.state === 'trailers' ? 'Coming attractions' : plan.state === 'feature' ? 'Now showing' : plan.state === 'done' ? 'That was tonight' : 'Ready when you are') : 'Plan the evening'}</div>
         <div class="t">${plan ? plan.item.title : 'Tonight'}</div></div>
+      <button type="button" class="filter" style="margin-left:auto" onClick=${() => { onClose(); openGuest(); }}><${Icon} name="user" size=${20} />Guest remote</button>
       <button type="button" class="icon-btn" style="width:46px;height:46px;background:rgba(0,0,0,.25)" aria-label="Close" onClick=${onClose}><${Icon} name="x" color="#F4F0E8" /></button>
     </div>
     ${usual && html`<div class="usual"><${Icon} name="chart" size=${20} color="var(--gold)" />${usual}</div>`}

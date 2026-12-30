@@ -7,6 +7,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 let guest = null;   // { token, created, expires }
 
 export function start(hours = 6) {
+  if (state()) return state();   // showing the code again must not cut off the phones already using it
   guest = { token: randomBytes(9).toString('base64url'), created: Date.now(), expires: Date.now() + Math.max(1, Math.min(24, hours)) * 3600e3 };
   return state();
 }
