@@ -37,6 +37,8 @@ function parseHash() {
   return { name: name || 'lobby', params: Object.fromEntries(new URLSearchParams(qs || '')) };
 }
 export const route = parseHash();
+// Opening the Mystery box is a one-off: left in the address, every reload would count down to a film.
+if (route.params.mystery) history.replaceState(null, '', `#/${route.name}`);
 let setRoute = () => {};
 // When the panel was last touched (or navigated by hand). It starts at the moment the page
 // loads, not 0: at 0 every "has it been idle for N minutes" test is true straight away, so a
@@ -44,6 +46,7 @@ let setRoute = () => {};
 let lastManual = Date.now();
 let tvGoneSince = null;   // when the Apple TV entity last went unavailable, or null
 export function go(name, params = {}) {
+  if (params.mystery) params = { ...params, mystery: Date.now() };   // a number stays out of the address, and opens a closed box again
   setRender(params.render);
   setTheme(params.theme);
   setAccent(params.accent);

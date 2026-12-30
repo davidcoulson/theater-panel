@@ -205,9 +205,9 @@ export function tonight(plan) {
 }
 export function panelsChanged() { if (dev) { ent.online.set(ctx.panels() > 0); ent.panels.set(ctx.panels()); } }
 // Every event the server broadcasts to the panels passes through here too.
-export function observe(event) {
+export function observe(event, data) {
   if (!dev) return;
   if (event === 'sleep') ent.sleep.set(sleepOption());
-  else if (event === 'mystery') ent.picked.fire('picked');
+  else if (event === 'mystery' && data) ent.picked.fire('picked');
   else if (event === 'states' || event === 'settings') refresh();
 }

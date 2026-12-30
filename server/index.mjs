@@ -433,6 +433,10 @@ post(/^\/api\/guest\/act$/, async (m, q, body = {}) => {
   return { ok: true };
 });
 
+// A "surprise me" pick is on every open panel. Answered on one (waved off, or another film asked
+// for), it goes from the rest, so none of them counts down and starts it anyway.
+post(/^\/api\/mystery\/dismiss$/, () => { broadcast('mystery', null); return { ok: true }; });
+
 // The settings sheet's audit: ten draws under the saved rules, nothing started.
 get(/^\/api\/mystery\/preview$/, (m, q) => taste.preview({ n: Math.min(20, Math.max(1, Number(q.get('n')) || 10)), filters: (q.get('filters') || '').split(',').filter(Boolean) }));
 get(/^\/api\/mystery$/, (m, q) => taste.mystery({
@@ -632,11 +636,19 @@ post(/^\/api\/navigate$/, (m, q, body) => {
   return { ok: true, panels: clients.size };
 });
 
+// The Mystery box plays by itself at the end of its countdown, on every panel that shows it: one is enough.
+let mysteryPlay = { id: null, at: 0 };
 post(/^\/api\/action$/, async (m, q, body) => {
+  if (body.action === 'play' && body.mystery) {
+    const id = String(body.ratingKey);
+    if (mysteryPlay.id === id && Date.now() - mysteryPlay.at < 30000) return { ok: true };
+    mysteryPlay = { id, at: Date.now() };
+    broadcast('mystery', null);
+  }
   const off = (body.action === 'scene' && body.name === 'all_off') || (body.action === 'projector' && ['power_off', 'light_off'].includes(body.cmd));
   // Plezy ignores the pause key once the picture is off, so pause first.
   if (off && sessions[0]?.state === 'playing') { await runAction(ha, { action: 'transport', cmd: 'pause' }).catch(() => {}); await new Promise((r) => setTimeout(r, 1500)); }
-  const r = await runAction(ha, body);
+  const r = await runAction(ha, body).catch((e) => { if (body.mystery) mysteryPlay.id = null; throw e; });
   // Turning the room off by hand ends the film for the panel; Plex keeps the place.
   if (off) {
     if (sessions[0]) { dismissed = { id: String(sessions[0].id), at: Date.now() }; sessions = sessions.slice(1); broadcast('sessions', sessions); hass.sessions(sessions, streams); }

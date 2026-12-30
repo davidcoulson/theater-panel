@@ -10,7 +10,8 @@ import { play } from './lobby.mjs';
 const COUNTDOWN = 10;      // seconds between the reveal and the film starting
 const SUSPENSE = 1200;     // the shuffle runs at least this long, however fast Plex answers
 
-export function MysterySheet({ onClose, filters = [], initial = null }) {
+// onElse: "Something else" on a pick the server made, which gives way to a box of this panel's own.
+export function MysterySheet({ onClose, onElse, filters = [], initial = null }) {
   const [pick, setPick] = useState(initial);
   const [err, setErr] = useState(null);
   const [left, setLeft] = useState(COUNTDOWN);
@@ -38,7 +39,7 @@ export function MysterySheet({ onClose, filters = [], initial = null }) {
     return () => clearTimeout(t);
   }, [pick, left]);
 
-  const start = () => { if (pick) { onClose(); play(pick.item, true); } };
+  const start = () => { if (pick) { onClose(); play(pick.item, true, { mystery: true }); } };
   const it = pick?.item;
   const meta = it ? [it.year, runtime(it.duration), it.rating ? `${it.rating.toFixed(1)}★` : null, ...(it.genres || []).slice(0, 2)].filter(Boolean).join(' · ') : '';
 
@@ -64,7 +65,7 @@ export function MysterySheet({ onClose, filters = [], initial = null }) {
           <div class="count"><i style=${`width:${(left / COUNTDOWN) * 100}%`}></i></div>
           <div class="acts">
             <button type="button" class="btn primary big" style="flex-grow:1" onClick=${start}><${Play} size=${28} />Play now${left > 0 ? ` · ${left}` : ''}</button>
-            <button type="button" class="btn big ghost" onClick=${() => roll()}><${Icon} name="dice" size=${26} color="#F4F0E8" />Something else</button>
+            <button type="button" class="btn big ghost" onClick=${() => (initial && onElse ? onElse() : roll())}><${Icon} name="dice" size=${26} color="#F4F0E8" />Something else</button>
             <button type="button" class="btn big ghost" onClick=${() => { onClose(); toast('Maybe tomorrow'); }}>Not tonight</button>
           </div>
         </div>
