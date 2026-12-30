@@ -181,7 +181,8 @@ back.
 
 With a JBL bar on Home Assistant through the JBL integration, one name on the settings page
 (the entity stem, `jbl_bar_1300x` for a bar named "JBL Bar 1300X") wires it in. Volume and mute
-on Showtime, the guest remote and the lobby go to the bar instead of the Apple TV, Showtime shows
+on Showtime, the guest remote and the lobby go to the bar instead of the Apple TV (mute through
+`script.theater_bar_mute` in `ha/theater.yaml`, which names the bar's own player), Showtime shows
 the level and gets a **Late night** button (Night mode and PureVoice together), and Movie time
 puts the bar in Smart mode with Night mode off. The **Sound** chip opens the mixer: volume, the
 listening modes, the EQ presets and the seven-band graphic EQ plus the Custom preset's three

@@ -340,9 +340,10 @@ async function soundbar(ha, body) {
   const level = () => Number(ha.states[sb.volume]?.state);
   switch (body.cmd) {
     case 'volume': return number(sb.volume, clamp(body.value, 0, 100));
-    case 'vol_up': return Number.isFinite(level()) ? number(sb.volume, clamp(level() + config.soundbarStep, 0, 100)) : press(sb.buttons.volumeUp);
-    case 'vol_down': return Number.isFinite(level()) ? number(sb.volume, clamp(level() - config.soundbarStep, 0, 100)) : press(sb.buttons.volumeDown);
-    case 'mute': return press(sb.buttons.mute);
+    case 'vol_up': return Number.isFinite(level()) ? number(sb.volume, clamp(level() + config.soundbarStep, 0, 100)) : script(ha, 'bar_volume_up');
+    case 'vol_down': return Number.isFinite(level()) ? number(sb.volume, clamp(level() - config.soundbarStep, 0, 100)) : script(ha, 'bar_volume_down');
+    // The integration has no mute button any more; the script toggles it on the bar's own player.
+    case 'mute': return script(ha, 'bar_mute');
     case 'night': return flip(sb.night, Boolean(body.on));
     case 'purevoice': return flip(sb.pureVoice, Boolean(body.on));
     case 'smart': return flip(sb.smart, Boolean(body.on));
