@@ -98,7 +98,8 @@ ha.on('states', (changed) => broadcast('states', changed));
 onPanelSound((sound) => broadcast('sound', sound));
 ha.on('status', (connected) => broadcast('ha', { connected }));
 
-// Plex sessions: polled only while someone is looking, faster while something is playing.
+// Plex sessions: polled only while someone is looking or something is waiting on the film (its end,
+// the sleep timer, Tonight's break), faster while something is playing.
 let sessions = [];
 let streams = [];
 let pollTimer = null;
@@ -137,7 +138,7 @@ async function pollSessions() {
 async function pollOnce() {
   clearTimeout(pollTimer);
   let next = 30000;
-  if ((clients.size || Date.now() - companionAt < 30000) && config.plex.url) {
+  if ((clients.size || Date.now() - companionAt < 30000 || playing || sleep.get() || tonight.state()?.state === 'feature') && config.plex.url) {
     try {
       // One call to Plex, read two ways: the theater's own session, and everything on the server.
       const { sessions: all, streams: everything } = await plex.activity();
@@ -837,7 +838,7 @@ await initImageCache();
 pausestandby.init({ broadcast, run: (body) => runAction(ha, body) });
 // Polled with no panel open too while the projector is on, so a video left paused overnight still times out.
 appsession.start({ ha, broadcast, active: () => clients.size > 0 || ['playing', 'paused'].includes(ha.states[config.entities.projector]?.state), onTick: () => pausestandby.observe(sessions, appsession.get()) });
-sleep.init({ ha, broadcast, sessions: () => sessions, run: (body) => runAction(ha, body), script: (name, vars) => script(ha, name, vars) });
+sleep.init({ ha, broadcast, sessions: () => sessions, polled: () => polledAt > 0 || !config.plex.url, run: (body) => runAction(ha, body), script: (name, vars) => script(ha, name, vars) });
 hass.init({ ha, broadcast, run: (body) => runAction(ha, body), save: async (body) => admin.save(body), applySettings, panels: () => clients.size, voice: (body) => voiceIntent(body) });
 hass.apply();
 tonight.init({ ha, broadcast, onChange: (plan) => hass.tonight(plan) });

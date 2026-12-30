@@ -3,15 +3,30 @@
 // and a long film gets its intermission at the halfway mark by itself. Scheduled for a time or
 // started now; either way the plan is what the marquee outside the room shows.
 
-import { config } from './config.mjs';
+import { config, keep, kept } from './config.mjs';
 import * as plex from './plex.mjs';
 import * as tmdb from './tmdb.mjs';
 import { runAction, script } from './actions.mjs';
 
 let deps = { ha: null, broadcast: () => {}, onChange: () => {} };
-export function init(d) { deps = { ...deps, ...d }; }
-
 let plan = null;
+
+export function init(d) {
+  deps = { ...deps, ...d };
+  // Pick the evening up again after a restart. A start time missed by more than a few minutes is
+  // dropped, and trailers cut short wait for someone to press Start: nothing begins by surprise.
+  const old = kept('tonight');
+  if (!old?.item || old.state === 'done' || Date.now() - (old.at || old.createdAt) > 12 * 3600e3) return;
+  plan = old;
+  if (plan.state === 'trailers') plan.state = 'ready';
+  const waiting = () => plan === old && ['scheduled', 'preshow'].includes(plan.state);
+  const missed = () => { const t = state().times; return Date.now() - (t.trailers ?? t.feature) > 5 * 60e3; };
+  if (waiting() && missed()) plan = null;
+  // Not before Home Assistant is there to do any of it.
+  else if (waiting()) deps.ha.once('status', () => { if (waiting()) { if (missed()) cancel(); else arm(); } });
+  announce();
+}
+
 let timers = [];
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 const later = (ms, fn) => { const t = setTimeout(() => fn().catch((e) => console.warn('[tonight]', e.message)), Math.max(0, ms)); timers.push(t); };
@@ -85,11 +100,14 @@ export async function start() {
   if (!plan) throw new Error('Nothing planned for tonight');
   if (plan.state === 'trailers' || plan.state === 'feature') return state();
   clearTimers();
+  const mine = plan;
   plan.startedAt = Date.now();
   const projector = config.entities.projector;
   if (plan.trailers.length && projector) {
     plan.state = 'trailers'; announce();
     await wakeProjector(projector);
+    // Up to a minute and a half: cancelled, skipped or planned anew in the meantime.
+    if (plan !== mine || mine.state !== 'trailers') return state();
     plan.trailers.forEach((tr, i) => later(i * trailerMs(), async () => {
       if (plan?.state !== 'trailers') return;
       plan.showing = i; announce();
@@ -113,9 +131,14 @@ async function wakeProjector(projector) {
 async function feature() {
   if (!plan) return;
   clearTimers();
+  const mine = plan;
   plan.state = 'feature'; plan.featureAt = Date.now(); announce();
-  await runAction(deps.ha, { action: 'play', ratingKey: plan.item.id, type: plan.item.type, offset: 0, noPreroll: plan.trailers.length > 0 });
+  try { await runAction(deps.ha, { action: 'play', ratingKey: plan.item.id, type: plan.item.type, offset: 0, noPreroll: plan.trailers.length > 0 }); }
+  catch (e) { giveBack(mine); throw e; }
 }
+
+// The film did not start: back to "Start now" rather than "Now showing" for the rest of the night.
+function giveBack(p) { if (plan === p && p.state === 'feature') { p.state = 'ready'; announce(); } }
 
 export async function skip() { if (plan?.state === 'trailers') await feature(); return state(); }
 
@@ -129,13 +152,14 @@ export async function observe(sessions) {
     plan.intermissionDone = true; announce();
     await runAction(deps.ha, { action: 'scene', name: 'intermission' });
   }
-  if (!mine && plan.featureAt && Date.now() - plan.featureAt > 10 * 60e3 && !plan.seen) return;   // never started, or gone
-  if (mine) plan.seen = true;
+  if (!mine && !plan.seen) { if (Date.now() - plan.featureAt > 10 * 60e3) giveBack(plan); return; }   // never started
+  if (mine) { if (!plan.seen) { plan.seen = true; keep('tonight', plan); } }
   else if (plan.seen) { plan.state = 'done'; announce(); later(3600e3, async () => { if (plan?.state === 'done') cancel(); }); }
 }
 
 function announce() {
   const s = state();
+  keep('tonight', plan);
   deps.broadcast('tonight', s || {});
   deps.onChange(s);
 }

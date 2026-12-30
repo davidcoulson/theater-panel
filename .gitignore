@@ -7,3 +7,5 @@ config/games.json
 unraid/stack.env
 .venv/
 settings.json
+sleep.json
+tonight.json

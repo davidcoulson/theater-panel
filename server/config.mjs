@@ -14,7 +14,31 @@ export const SETTINGS_FILE = process.env.SETTINGS_FILE || join(dirname(process.e
 // { vars: { HA_URL: ..., ... }, games: {...} }. Saved vars win over the environment.
 let saved = { vars: {}, games: null };
 try { saved = { vars: {}, games: null, ...JSON.parse(readFileSync(SETTINGS_FILE, 'utf8')) }; }
-catch (e) { if (e.code !== 'ENOENT') console.warn(`[settings] ${SETTINGS_FILE}: ${e.message}`); }
+catch (e) {
+  // Carrying on would save freshly made secrets over the file, and every token in it would be gone.
+  if (e.code !== 'ENOENT') {
+    console.error(`[settings] cannot read ${SETTINGS_FILE}: ${e.message}\n[settings] nothing was changed. Repair the file, or move it away to start fresh, then start the panel again.`);
+    process.exit(1);
+  }
+}
+
+// Small JSON state next to the settings. Through a temporary file, so a crash mid-write leaves the old one.
+export function writeJson(file, data) {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+  renameSync(tmp, file);
+}
+
+// What the evening is in the middle of (the sleep timer, Tonight's plan), so a restart keeps it.
+const keepFile = (name) => join(dirname(SETTINGS_FILE), `${name}.json`);
+export function keep(name, data) {
+  try { writeJson(keepFile(name), data); } catch (e) { console.warn(`[${name}] could not save: ${e.message}`); }
+}
+export function kept(name) {
+  try { return JSON.parse(readFileSync(keepFile(name), 'utf8')); }
+  catch (e) { if (e.code !== 'ENOENT') console.warn(`[${name}] could not read what was saved: ${e.message}`); return null; }
+}
 
 export const settings = () => saved;
 
@@ -38,10 +62,8 @@ function ensureSecrets(vars) {
     return key;
   });
   if (changed) {
-    try {
-      mkdirSync(dirname(SETTINGS_FILE), { recursive: true });
-      writeFileSync(SETTINGS_FILE, JSON.stringify({ ...saved, vars }, null, 2), { mode: 0o600 });
-    } catch (e) { console.warn(`[settings] could not save generated secrets: ${e.message}`); }
+    try { writeJson(SETTINGS_FILE, { ...saved, vars }); }
+    catch (e) { console.warn(`[settings] could not save generated secrets: ${e.message}`); }
   }
   return vars;
 }
@@ -51,10 +73,7 @@ export const effectiveVars = () => ({ ...process.env, ...Object.fromEntries(Obje
 // config at call time, so nothing needs a restart except the HA connection, which the caller
 // reconnects).
 export function saveSettings(next) {
-  mkdirSync(dirname(SETTINGS_FILE), { recursive: true });
-  const tmp = `${SETTINGS_FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
-  renameSync(tmp, SETTINGS_FILE);
+  writeJson(SETTINGS_FILE, next);
   saved = next;
   const fresh = build(effectiveVars());
   for (const k of Object.keys(fresh)) config[k] = fresh[k];

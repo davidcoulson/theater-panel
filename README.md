@@ -119,7 +119,8 @@ it, episodes don't, and the Play button decides for the title in front of you.
 
 **The sleep timer.** *After this* turns the room off when playback ends; 30, 60 or 90 minutes
 stops it and turns everything off then. The server holds the timer, not the panel, so it still
-works after the panel reloads, drifts to the idle screen or is switched off.
+works after the panel reloads, drifts to the idle screen or is switched off, and it is kept on
+disk (like Tonight's plan), so a restart of the server does not lose it.
 
 ![Showtime with the sleep timer open](docs/img/showtime.jpg)
 
