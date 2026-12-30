@@ -1,7 +1,7 @@
 // Movie night: a shortlist from the Movies tab, then everyone votes from their phones. The panel
 // shows a QR for /vote and the tallies come back over the event stream. Tap a poster to play it.
 
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { html, Icon, Play, Poster, Header, H2 } from '../lib/ui.mjs';
 import { get, post, useStore, toast, runtime, endsAt } from '../lib/api.mjs';
 import { play } from './lobby.mjs';
@@ -23,26 +23,31 @@ export function Pick() {
   const votes = useStore((s) => s.vote);
   const voteUrl = `${location.origin}/vote${votes?.token ? `?t=${encodeURIComponent(votes.token)}` : ''}`;
 
-  async function shuffle() {
+  // While a vote runs the cards are the ones being voted on, whatever this page would have picked.
+  const shown = votes ? votes.items : items;
+
+  async function shuffle(restart = true) {
     setBusy(true);
     try {
       const r = await get(`/api/pick?n=3&filters=${filters.join(',')}${season ? (route.params.season ? `&season=${encodeURIComponent(route.params.season)}` : '') : '&season=0'}`);
       setItems(r.items); setSource(r.source || null);
-      if (votes) await post('/api/vote/start', { items: r.items.map(({ id, title, year, poster }) => ({ id, title, year, poster })) });
+      if (votes && restart) await post('/api/vote/start', { items: r.items });
     } catch (e) { toast(e.message, true); }
     setBusy(false);
   }
-  useEffect(() => { shuffle(); }, [filters.join(','), season]);
+  // Opening the page is not a new shortlist: only a shuffle or a filter starts the vote over.
+  const opened = useRef(false);
+  useEffect(() => { shuffle(opened.current); opened.current = true; }, [filters.join(','), season]);
 
   const startVote = async () => {
-    try { await post('/api/vote/start', { items: (items || []).map(({ id, title, year, poster }) => ({ id, title, year, poster })) }); }
+    try { await post('/api/vote/start', { items: items || [] }); }
     catch (e) { toast(e.message, true); }
   };
   const endVote = async () => {
     try {
       const { winner } = await post('/api/vote/end', {});
       if (!winner) return toast('No clear winner');
-      const it = items.find((x) => String(x.id) === String(winner.id));
+      const it = shown.find((x) => String(x.id) === String(winner.id));
       if (it) play(it, true);
     } catch (e) { toast(e.message, true); }
   };
@@ -59,11 +64,11 @@ export function Pick() {
         ${season && html`<${Icon} name="check" size=${18} />`}${source || 'The season'}</button>`}
       ${FILTERS.map((f) => html`<button type="button" class="chip" aria-pressed=${filters.includes(f.key) ? 'true' : 'false'} onClick=${() => toggle(f.key)}>
         ${filters.includes(f.key) && html`<${Icon} name="check" size=${18} />`}${f.label}</button>`)}
-      <button type="button" class="chip" disabled=${busy} onClick=${shuffle}><${Icon} name="dice" size=${20} />${busy ? 'Picking…' : 'Shuffle'}</button>
+      <button type="button" class="chip" disabled=${busy} onClick=${() => shuffle()}><${Icon} name="dice" size=${20} />${busy ? 'Picking…' : 'Shuffle'}</button>
     <//>
     <div class="pick-body">
       <div class="pick-cards">
-        ${(items || []).map((m) => {
+        ${(shown || []).map((m) => {
           const count = votes?.tally?.[m.id] ?? 0;
           const winning = leader && String(leader[0]) === String(m.id) && leader[1] > 0;
           return html`<button type="button" class=${`pick-card ${winning ? 'lead' : ''}`} key=${m.id} onClick=${() => play(m, true)}>
@@ -75,7 +80,7 @@ export function Pick() {
             <div class="go"><${Play} size=${22} color="#fff" />Play</div>
           </button>`;
         })}
-        ${items && !items.length && html`<div class="empty">Nothing matched. Drop a filter.</div>`}
+        ${shown && !shown.length && html`<div class="empty">Nothing matched. Drop a filter.</div>`}
       </div>
       <aside class="card vote-card">
         <${H2} title=${votes ? 'Voting' : 'Let everyone vote'} />

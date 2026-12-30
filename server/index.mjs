@@ -474,6 +474,8 @@ post(/^\/api\/vote\/start$/, (m, q, body) => {
   const items = (body.items || []).slice(0, 6).map((i) => ({
     id: String(i.id), title: String(i.title || '').slice(0, 120), year: i.year || null,
     poster: typeof i.poster === 'string' && /^\/img\//.test(i.poster) ? i.poster : null, plexId: String(i.id),
+    // for the cards of a panel that opens Movie night while the vote is running
+    type: i.type === 'episode' ? 'episode' : 'movie', duration: Number(i.duration) || 0, viewOffset: Number(i.viewOffset) || 0, contentRating: String(i.contentRating || '').slice(0, 16),
   }));
   if (items.length < 2) throw admin.httpError(400, 'Pick at least two');
   const st = vote.start(items);
