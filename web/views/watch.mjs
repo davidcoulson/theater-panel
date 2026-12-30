@@ -41,6 +41,7 @@ export function Watch() {
   const [mystery, setMystery] = useState(false);
   const networks = useNetworks();
   const gridRef = useRef();
+  const listRun = useRef(0);       // which list is on screen, so a late "more" for the last one is dropped
 
   // For you is where Watch opens. "?lib=library" (Browse library on Home) opens Movies instead.
   const libId = lib === 'library' ? libs?.find((l) => l.title === 'Movies')?.id || libs?.[0]?.id : lib || 'foryou';
@@ -51,6 +52,7 @@ export function Watch() {
   const brandName = networks.find((n) => n.id === brand)?.name;
 
   useEffect(() => {
+    listRun.current += 1;
     if (!libId && !q) return;
     if (forYou && !q) { setItems([]); setTotal(0); return; }
     if (byNetwork && !brand && !q) { setItems([]); setTotal(0); return; }
@@ -71,9 +73,10 @@ export function Watch() {
   async function more() {
     if (loadingMore || q || byNetwork || !items || items.length >= Math.min(total, MAX_ITEMS)) return;
     setLoadingMore(true);
+    const run = listRun.current;
     try {
       const r = await get(`/api/plex/library/${libId}?filters=${activeFilters}&sort=${sort}&size=${PAGE}&start=${items.length}`);
-      setItems([...items, ...r.items]);
+      if (run === listRun.current) setItems([...items, ...r.items]);
     } finally { setLoadingMore(false); }
   }
   const onScroll = (e) => { const el = e.target; if (el.scrollTop + el.clientHeight > el.scrollHeight - 600) more(); };
@@ -202,7 +205,9 @@ function Detail({ id, onOpen }) {
   const [subs, setSubs] = useState(undefined);
   const preroll = useStore((s) => s.preroll) || {};
   const [swell, setSwell] = useState(null);       // null: whatever the rule says for this title
-  const [eps] = useLoad(() => (season ? get(`/api/plex/episodes/${season}`) : Promise.resolve(null)), [season]);
+  // useLoad keeps the last answer up while the next loads: another season's episodes must not be tapped.
+  const [loaded] = useLoad(() => (season ? get(`/api/plex/episodes/${season}`).then((list) => ({ season, list })) : Promise.resolve(null)), [season]);
+  const eps = loaded?.season === season ? loaded?.list : null;
 
   if (err) return html`<aside class="detail"><div class="empty" style="flex-grow:1">${err.message}</div></aside>`;
   if (!it) return html`<aside class="detail"><div class="backdrop"></div><div class="empty" style="flex-grow:1">Loading…</div></aside>`;

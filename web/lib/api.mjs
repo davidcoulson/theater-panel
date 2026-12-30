@@ -137,14 +137,18 @@ let onNavigate = null;
 let bootBuild = null;
 export async function startLive({ navigate } = {}) {
   onNavigate = navigate;
-  const loadSettings = () => get('/api/state').then((s) => set({ entities: s.entities, services: s.services, ui: s.ui || {}, projectorApps: s.projectorApps || [], effectFavourites: s.effectFavourites || [], build: s.build || {}, idleMinutes: s.idleMinutes ?? 8, sleep: s.sleep || null, pauseWarn: s.pauseWarn || null, appSession: s.appSession || null, preroll: s.preroll || {}, intermission: s.intermission || {}, soundbar: s.soundbar || {} })).catch(() => {});
+  let settingsTimer;
+  // Until it has loaded once the page has no entities to show, so a miss is tried again.
+  const loadSettings = (wait = 1000) => get('/api/state').then((s) => set({ entities: s.entities, services: s.services, ui: s.ui || {}, projectorApps: s.projectorApps || [], effectFavourites: s.effectFavourites || [], build: s.build || {}, idleMinutes: s.idleMinutes ?? 8, sleep: s.sleep || null, pauseWarn: s.pauseWarn || null, appSession: s.appSession || null, preroll: s.preroll || {}, intermission: s.intermission || {}, soundbar: s.soundbar || {} }))
+    .catch(() => { clearTimeout(settingsTimer); settingsTimer = setTimeout(loadSettings, wait, Math.min(wait * 2, 30000)); });
   const loadTonight = () => get('/api/tonight').then((d) => set({ tonight: d?.item ? d : null })).catch(() => {});
+  const loadRate = () => get('/api/rate').then((v) => set({ rate: v?.id ? v : null })).catch(() => {});   // one may be waiting from before this panel loaded
   loadSettings();
-  get('/api/rate').then((v) => set({ rate: v?.id ? v : null })).catch(() => {});   // one may be waiting from before this panel loaded
   // EventSource only retries by itself on a dropped connection. A non-200 answer (502/503 while
   // the container restarts, 401 once the tp_key cookie lapses) closes it for good, so on CLOSED
   // we open a fresh one with backoff; the panel runs unattended and must not stay "offline"
-  // until someone reloads it. If nothing has worked for 10 minutes, reload the whole page.
+  // until someone reloads it. If nothing has worked for 10 minutes, reload the whole page, but only
+  // once the server answers: reloading into a dead one leaves the browser's error page up for good.
   let es, offlineTimer, retryTimer, retryMs = 1000, downSince = null;
   const RELOAD_AFTER_MS = 10 * 60 * 1000;
   const connect = () => {
@@ -173,8 +177,7 @@ export async function startLive({ navigate } = {}) {
     es.addEventListener('appsession', (e) => set({ appSession: JSON.parse(e.data) }));
     es.addEventListener('streams', (e) => set({ streams: JSON.parse(e.data) }));
     // Saved on the admin page: pick up the new entities, apps and display options.
-    es.addEventListener('settings', loadSettings);
-    loadTonight();
+    es.addEventListener('settings', () => loadSettings());
     // The sleep timer, armed from Showtime and counted down by the server.
     es.addEventListener('sleep', (e) => {
       const d = JSON.parse(e.data);
@@ -198,7 +201,7 @@ export async function startLive({ navigate } = {}) {
     // EventSource reconnects by itself; only call it offline if that has not worked after 8 s.
     es.onerror = () => {
       downSince = downSince || Date.now();
-      if (Date.now() - downSince > RELOAD_AFTER_MS) { location.reload(); return; }
+      if (Date.now() - downSince > RELOAD_AFTER_MS) fetch('/healthz', { cache: 'no-store' }).then((r) => { if (r.ok && downSince) location.reload(); }).catch(() => {});
       clearTimeout(offlineTimer);
       offlineTimer = setTimeout(() => { if (es.readyState !== EventSource.OPEN) set({ connected: false }); }, 8000);
       if (es.readyState !== EventSource.CLOSED) return;
@@ -209,8 +212,9 @@ export async function startLive({ navigate } = {}) {
     };
     es.onopen = () => {
       clearTimeout(offlineTimer);
-      // Settings saved while the stream was down were announced to nobody: fetch them now.
+      // What changed while the stream was down was announced to nobody: fetch it now.
       if (downSince) loadSettings();
+      loadTonight(); loadRate();
       downSince = null; retryMs = 1000;
       set({ connected: true });
     };

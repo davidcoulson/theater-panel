@@ -22,11 +22,12 @@ export function TweaksSheet({ onClose }) {
     setPreview([]);
     try { setPreview(await get('/api/mystery/preview?n=10')); } catch (e) { toast(e.message, true); setPreview(null); }
   }
-  const values = draft || Object.fromEntries((data?.fields || []).map((f) => [f.key, f.value]));
-  const put = (k, v) => setDraft({ ...values, [k]: v });
+  // Only what was touched is saved: the rest may be container defaults, or changed elsewhere meanwhile.
+  const values = { ...Object.fromEntries((data?.fields || []).map((f) => [f.key, f.value])), ...draft };
+  const put = (k, v) => setDraft({ ...draft, [k]: v });
   async function save() {
     setBusy(true);
-    try { await post('/api/tweaks', { values }); toast('Saved'); onClose(); }
+    try { await post('/api/tweaks', { values: draft }); toast('Saved'); onClose(); }
     catch (e) { toast(e.message, true); }
     finally { setBusy(false); }
   }

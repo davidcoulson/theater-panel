@@ -51,6 +51,7 @@ function findLedges(canvas) {
   const z = sr.width / W || 1;
   const ledges = [];
   for (const el of stage.querySelectorAll('.card, .hero, .musicbar, .scene, .chip, .btn.primary, .proj .tile')) {
+    if (el.closest('.prewarm')) continue;     // a page being warmed out of sight
     const r = el.getBoundingClientRect();
     if (r.width < 60 * z || r.height < 24 * z) continue;
     const x0 = (r.left - sr.left) / z, x1 = (r.right - sr.left) / z, y = (r.top - sr.top) / z;
@@ -60,6 +61,12 @@ function findLedges(canvas) {
   }
   ledges.push({ x0: 140, x1: W, y: H, round: 0, cols: new Float32Array(Math.ceil((W - 140) / COL)), items: [], men: [] });   // the floor
   return ledges;
+}
+
+// What has settled stays on the cards that have not moved; the others start clean where they are now.
+function sameLedges(old, fresh) {
+  const near = (a, b) => Math.abs(a - b) < 1;
+  return fresh.map((f) => old.find((l) => near(l.x0, f.x0) && near(l.x1, f.x1) && near(l.y, f.y) && near(l.round, f.round)) || f);
 }
 
 // Depth of the mound at x, smoothed across the columns.
@@ -476,7 +483,7 @@ export function Particles({ kind, intensity = 1, decor = '', paused = false }) {
       if (paused || document.hidden) { setTimeout(() => requestAnimationFrame(frame), 500); return; }
       t += dt; sinceLedges += dt; sinceMelt += dt; sinceMen += dt; sinceSanta += dt;
       if (k.bats && sinceLedges > 3) { sinceLedges = 0; batTop = headingBottom(cv); }
-      if (k.land && sinceLedges > 3) { sinceLedges = 0; const fresh = findLedges(cv); if (fresh.length !== ledges.length) ledges = fresh; }
+      if (k.land && sinceLedges > 3) { sinceLedges = 0; ledges = sameLedges(ledges, findLedges(cv)); }
       // what has settled clears slowly, so an evening of snow does not bury the buttons
       if (k.land && sinceMelt > 60) {
         sinceMelt = 0;
