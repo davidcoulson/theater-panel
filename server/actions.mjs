@@ -14,6 +14,10 @@ const SCENES = ['pre_show', 'movie_time', 'intermission', 'lights_up', 'all_off'
 // through its own speaker). index.mjs wires this to the live connection.
 let toPanels = () => {};
 let demoBusyUntil = 0; // the Sound sheet's Demo is queued or playing until then
+// The film waiting for the pre-roll to end. All off, Stop, the projector going off or another film calls it off.
+let prerollTimer = null, prerollRun = 0;
+const callOffPreroll = () => { clearTimeout(prerollTimer); prerollRun += 1; };
+const sceneNow = (ha) => ha.states['input_select.theater_scene']?.state;
 export const onPanelSound = (fn) => { toPanels = fn; };
 const up = (ha, id) => Boolean(id) && !['unavailable', 'unknown', undefined].includes(ha.states[id]?.state);
 // What the panel plays when no speaker can: its own sounds by path (so the same file plays from
@@ -30,6 +34,7 @@ export async function runAction(ha, body) {
   switch (body.action) {
     case 'scene': {
       if (!SCENES.includes(body.name)) throw new Error('Unknown scene');
+      if (body.name === 'all_off') callOffPreroll();
       const run = await script(ha, body.name);
       // All off only sleeps the Apple TV, whose CEC standby no longer reaches a projector showing Plezy: drop the picture too.
       if (body.name === 'all_off') await runAction(ha, { action: 'projector', cmd: 'light_off' }).catch(() => {});
@@ -58,6 +63,8 @@ export async function runAction(ha, body) {
       // Both ids become path segments on the Plex server, so only plain numbers are accepted.
       if (!/^\d+$/.test(String(body.ratingKey))) throw httpError(400, 'Bad ratingKey');
       if (body.partId != null && !/^\d+$/.test(String(body.partId))) throw httpError(400, 'Bad partId');
+      callOffPreroll();
+      const run = prerollRun;
       if (!body.noPreroll && wantsPreroll(body)) {
         // The theater's speaker is the Apple TV over AirPlay, which is asleep whenever a film
         // plays on the projector. Then the lights still go down and the panel plays the swell.
@@ -69,7 +76,13 @@ export async function runAction(ha, body) {
         const onSpeaker = up(ha, speaker);
         await script(ha, 'preroll', { speaker, url: onSpeaker ? url : '' });
         if (!onSpeaker && panelPath(url)) toPanels({ url: panelPath(url) });
-        setTimeout(() => runAction(ha, { ...body, noPreroll: true }).catch((err) => console.warn('[preroll] film did not start:', err.message)), config.preroll.seconds * 1000);
+        if (run !== prerollRun) return {};   // called off while the lights were going down
+        const scene = sceneNow(ha);
+        prerollTimer = setTimeout(() => {
+          // All off from a remote or by voice runs in Home Assistant and never passes through here.
+          if (sceneNow(ha) === 'Off' && scene !== 'Off') return console.log('[preroll] room turned off: film not started');
+          runAction(ha, { ...body, noPreroll: true }).catch((err) => console.warn('[preroll] film did not start:', err.message));
+        }, config.preroll.seconds * 1000);
         return { preroll: config.preroll.seconds };
       }
       // Store the chosen tracks on the Plex part first, then hand over to HA, which wakes the
@@ -82,7 +95,7 @@ export async function runAction(ha, body) {
         // Plezy resumes by itself, so Start over clears the saved position first.
         if (!body.offset) await plex.clearProgress(body.ratingKey).catch((err) => console.warn('[plex] start over', err.message));
         const id = `plezy_${await plex.machineId()}_${Number(body.ratingKey)}`;
-        const run = await script(ha, 'play_projector', {
+        const opened = await script(ha, 'play_projector', {
           projector: e.projector, apple_tv: e.appleTv, package: config.plezyPackage,
           uri: `plezy://play?content_id=${id}`,
         });
@@ -92,7 +105,7 @@ export async function runAction(ha, body) {
           const live = await plex.sessions().catch(() => []);
           if (!live.some((x) => x.state === 'playing')) projectorKey(ha, { cmd: 'play' }).catch(() => {});
         }, 8000).unref?.();
-        return run;
+        return opened;
       }
       if (config.playTarget === 'plex') {
         // The official Plex app on the projector: HA opens it, then sends its own watch link over ADB (the app
@@ -154,6 +167,7 @@ export async function runAction(ha, body) {
     }
 
     case 'transport': {
+      if (body.cmd === 'stop') callOffPreroll();
       // Volume and mute go to the soundbar once there is one: it is the thing making the sound.
       if (e.soundbar && ['vol_up', 'vol_down', 'mute'].includes(body.cmd)) return soundbar(ha, { cmd: body.cmd, on: body.muted });
       // Films in Plezy play on the projector's own Android, where the Apple TV cannot pause
@@ -188,6 +202,7 @@ export async function runAction(ha, body) {
     case 'projector': {
       const allowed = { power_on: [], power_off: [], light_on: [], light_off: [], source: ['source'], picture: ['mode'] };
       if (!(body.cmd in allowed)) throw new Error('Unknown projector command');
+      if (['power_off', 'light_off'].includes(body.cmd)) callOffPreroll();
       const vars = { projector: e.projector, apple_tv: e.appleTv };
       for (const k of allowed[body.cmd]) vars[k] = String(body[k] || '');
       if (body.cmd === 'source' && vars.source === 'Apple TV') games.setActive('appletv');
