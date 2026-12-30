@@ -106,8 +106,7 @@ export class HomeAssistant extends EventEmitter {
       this.connected = true;
       this.retryMs = 1000;
       this.states = {};
-      this.subId = this.nextId++;
-      this.#send({ id: this.subId, type: 'subscribe_entities', entity_ids: this.entities });
+      this.#subscribe();
       this.emit('status', true);
       this.#heartbeat();
       return;
@@ -118,6 +117,14 @@ export class HomeAssistant extends EventEmitter {
       if (p) { clearTimeout(p.timer); this.pending.delete(msg.id); p.resolve(true); }
       return;
     }
+    if (msg.type === 'result' && msg.id === this.subId) {
+      if (msg.success) return;
+      // Room control still works without it, so keep the connection and ask again.
+      console.error('[ha] Home Assistant refused the entity subscription, trying again in 30 s:', JSON.stringify(String(msg.error?.message ?? '')));
+      const ws = this.ws;
+      setTimeout(() => { if (this.connected && this.ws === ws) this.#subscribe(); }, 30000).unref?.();
+      return;
+    }
     if (msg.type === 'result') {
       const p = this.pending.get(msg.id);
       if (!p) return;
@@ -125,6 +132,14 @@ export class HomeAssistant extends EventEmitter {
       this.pending.delete(msg.id);
       msg.success ? p.resolve(msg.result) : p.reject(new Error(msg.error?.message || 'HA error'));
     }
+  }
+
+  // One mistyped entity id would make HA refuse the whole list, so those are left out.
+  #subscribe() {
+    const bad = this.entities.filter((id) => !ENTITY_ID.test(id));
+    if (bad.length) console.warn('[ha] not entity ids, left out:', JSON.stringify(bad));
+    this.subId = this.nextId++;
+    this.#send({ id: this.subId, type: 'subscribe_entities', entity_ids: this.entities.filter((id) => ENTITY_ID.test(id)) });
   }
 
   // subscribe_entities sends a compressed diff: a = added (full), c = changed (+/-), r = removed.
