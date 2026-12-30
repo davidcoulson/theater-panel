@@ -55,13 +55,28 @@ function findLedges(canvas) {
     if (r.width < 60 * z || r.height < 24 * z) continue;
     const x0 = (r.left - sr.left) / z, x1 = (r.right - sr.left) / z, y = (r.top - sr.top) / z;
     if (y < 8 || y > H - 8) continue;
-    ledges.push({ x0, x1, y, cols: new Float32Array(Math.ceil((x1 - x0) / COL)), items: [], men: [] });
+    const round = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, (x1 - x0) / 2, r.height / z / 2);
+    ledges.push({ x0, x1, y, round, cols: new Float32Array(Math.ceil((x1 - x0) / COL)), items: [], men: [] });
   }
-  ledges.push({ x0: 140, x1: W, y: H, cols: new Float32Array(Math.ceil((W - 140) / COL)), items: [], men: [] });   // the floor
+  ledges.push({ x0: 140, x1: W, y: H, round: 0, cols: new Float32Array(Math.ceil((W - 140) / COL)), items: [], men: [] });   // the floor
   return ledges;
 }
 
-function heightAt(l, x) { const c = Math.floor((x - l.x0) / COL); return c >= 0 && c < l.cols.length ? l.cols[c] : 0; }
+// Depth of the mound at x, smoothed across the columns.
+function heightAt(l, x) {
+  const c = Math.min(l.cols.length - 1, Math.floor((x - l.x0) / COL)), u = (x - l.x0) / COL - c;
+  const h = l.cols[c], before = l.cols[c - 1] ?? h, after = l.cols[c + 1] ?? h;
+  return (before + h) / 2 * (1 - u) ** 2 + 2 * h * u * (1 - u) + (h + after) / 2 * u ** 2;
+}
+
+// How level the card's edge is at x: 1 along the top, down to 0 where a rounded corner turns vertical.
+function levelAt(l, x) {
+  const over = l.round - Math.min(x - l.x0, l.x1 - x);
+  return over > 0 ? Math.sqrt(1 - Math.min(1, over / l.round) ** 2) : 1;
+}
+// The card's own edge at x, and the top of what has settled on it (thinner as the corner steepens).
+function edgeAt(l, x) { return l.y + l.round * (1 - levelAt(l, x)); }
+function topAt(l, x) { return edgeAt(l, x) - heightAt(l, x) * levelAt(l, x); }
 
 function land(k, l, p) {
   if (k.land === 'mound') {
@@ -70,7 +85,7 @@ function land(k, l, p) {
       const i = c + d; if (i >= 0 && i < l.cols.length) l.cols[i] = Math.min(MAX_MOUND, l.cols[i] + w);
     }
   } else {
-    l.items.push({ x: p.x, y: l.y - heightAt(l, p.x) - 1, size: p.size, color: p.color, rot: rnd(-0.6, 0.6), rect: k.rect });
+    l.items.push({ x: p.x, y: topAt(l, p.x) - 1, size: p.size, color: p.color, rot: rnd(-0.6, 0.6), rect: k.rect });
     if (l.items.length > MAX_SCATTER) l.items.shift();
   }
 }
@@ -418,13 +433,12 @@ function drawSettled(ctx, k, ledges) {
     if (k.land === 'mound') {
       if (!l.cols.some((h) => h > 0.5)) continue;
       ctx.fillStyle = '#FAF8F2';
-      ctx.beginPath(); ctx.moveTo(l.x0, l.y);
-      for (let i = 0; i < l.cols.length; i++) {
-        const x = l.x0 + i * COL + COL / 2, h = l.cols[i];
-        const nx = l.x0 + (i + 1) * COL, nh = l.cols[Math.min(i + 1, l.cols.length - 1)];
-        ctx.quadraticCurveTo(x, l.y - h, nx, l.y - (h + nh) / 2);
-      }
-      ctx.lineTo(l.x1, l.y); ctx.closePath(); ctx.fill();
+      // along the top of the snow, then back along the card's edge
+      ctx.beginPath();
+      const steps = Math.ceil((l.x1 - l.x0) / 2), at = (i) => Math.min(l.x1, l.x0 + i * 2);
+      for (let i = 0; i <= steps; i++) ctx.lineTo(at(i), topAt(l, at(i)));
+      for (let i = steps; i >= 0; i--) ctx.lineTo(at(i), edgeAt(l, at(i)));
+      ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(160,185,200,.35)'; ctx.lineWidth = 1; ctx.stroke();
     } else {
       for (const it of l.items) {
@@ -553,7 +567,7 @@ export function Particles({ kind, intensity = 1, decor = '', paused = false }) {
           ctx.fillStyle = '#1B1210'; drawBat(ctx, p.x, p.y, p.size, t, p.flap);
           continue;
         }
-        const prevY = p.y;
+        const prevX = p.x, prevY = p.y;
         p.y += p.vy * dt;
         p.x += Math.sin(t * 1.3 + p.phase) * k.sway * dt;
         p.rot += p.spin * dt;
@@ -566,8 +580,8 @@ export function Particles({ kind, intensity = 1, decor = '', paused = false }) {
         let landed = false;
         for (const l of ledges) {
           if (p.x < l.x0 || p.x > l.x1) continue;
-          const top = l.y - heightAt(l, p.x);
-          if (prevY < top && p.y >= top - p.size / 3) { land(k, l, p); landed = true; break; }
+          const prevTop = topAt(l, Math.max(l.x0, Math.min(l.x1, prevX)));   // a corner's edge differs from one x to the next
+          if (prevY < prevTop && p.y >= topAt(l, p.x) - p.size / 3) { land(k, l, p); landed = true; break; }
         }
         if (landed || p.y > H + 20 || p.x < -20 || p.x > W + 20) { ps[i] = spawn(k, false); continue; }
         ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = p.color;
