@@ -8,7 +8,7 @@ import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { timingSafeEqual, createHash, randomUUID } from 'node:crypto';
 
 import { config, watchedEntities, SETTINGS_FILE } from './config.mjs';
 import * as accents from './accents.mjs';
@@ -23,7 +23,7 @@ import * as appsession from './appsession.mjs';
 import * as seasonal from './seasonal.mjs';
 import * as wrapped from './wrapped.mjs';
 import { initImageCache, serveImage, extImage } from './images.mjs';
-import { runAction, script, onPanelSound, musicLibrary, musicSearch, musicQueue, musicProviders } from './actions.mjs';
+import { runAction, script, onPanelSound, musicLibrary, musicSearch, musicQueue, musicProviders, callOffPreroll } from './actions.mjs';
 import { gameEntities, gamesActive, gamesState, hostClock, recordStats, steamLibrary, vmNow } from './games.mjs';
 import * as admin from './admin.mjs';
 import * as icons from './icons.mjs';
@@ -87,7 +87,10 @@ async function applySettings() {
   nexroll.seasonCheck({ force: true });
 }
 const clients = new Set();
+// The "surprise me" pick now on every panel, by a one-time id: played or waved off once, it is done.
+let shared = null, sharedPlayed = null;
 function broadcast(event, data) {
+  if (event === 'mystery') { shared = data ? randomUUID() : null; if (data) data = { ...data, shared }; }
   const line = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients) {
     try { res.write(line); } catch { clients.delete(res); }   // a panel that went away mid-write
@@ -435,7 +438,7 @@ post(/^\/api\/guest\/act$/, async (m, q, body = {}) => {
 
 // A "surprise me" pick is on every open panel. Answered on one (waved off, or another film asked
 // for), it goes from the rest, so none of them counts down and starts it anyway.
-post(/^\/api\/mystery\/dismiss$/, () => { broadcast('mystery', null); return { ok: true }; });
+post(/^\/api\/mystery\/dismiss$/, (m, q, body) => { if (shared && body?.id === shared) broadcast('mystery', null); return { ok: true }; });
 
 // The settings sheet's audit: ten draws under the saved rules, nothing started.
 get(/^\/api\/mystery\/preview$/, (m, q) => taste.preview({ n: Math.min(20, Math.max(1, Number(q.get('n')) || 10)), filters: (q.get('filters') || '').split(',').filter(Boolean) }));
@@ -638,19 +641,20 @@ post(/^\/api\/navigate$/, (m, q, body) => {
   return { ok: true, panels: clients.size };
 });
 
-// The Mystery box plays by itself at the end of its countdown, on every panel that shows it: one is enough.
-let mysteryPlay = { id: null, at: 0 };
 post(/^\/api\/action$/, async (m, q, body) => {
+  // A shared pick plays by itself at the end of its countdown, on every panel that shows it: one is
+  // enough, and none once somebody waved it off.
   if (body.action === 'play' && body.mystery) {
-    const id = String(body.ratingKey);
-    if (mysteryPlay.id === id && Date.now() - mysteryPlay.at < 30000) return { ok: true };
-    mysteryPlay = { id, at: Date.now() };
+    if (body.mystery === sharedPlayed) return { ok: true };
+    if (body.mystery !== shared) throw admin.httpError(409, 'That pick was put away on another panel');
+    sharedPlayed = shared;
     broadcast('mystery', null);
   }
   const off = (body.action === 'scene' && body.name === 'all_off') || (body.action === 'projector' && ['power_off', 'light_off'].includes(body.cmd));
+  if (off) callOffPreroll();   // before the pause below, or its film could start in the meantime
   // Plezy ignores the pause key once the picture is off, so pause first.
   if (off && sessions[0]?.state === 'playing') { await runAction(ha, { action: 'transport', cmd: 'pause' }).catch(() => {}); await new Promise((r) => setTimeout(r, 1500)); }
-  const r = await runAction(ha, body).catch((e) => { if (body.mystery) mysteryPlay.id = null; throw e; });
+  const r = await runAction(ha, body);
   // Turning the room off by hand ends the film for the panel; Plex keeps the place.
   if (off) {
     if (sessions[0]) { dismissed = { id: String(sessions[0].id), at: Date.now() }; sessions = sessions.slice(1); broadcast('sessions', sessions); hass.sessions(sessions, streams); }
@@ -751,7 +755,7 @@ const server = createServer(async (req, res) => {
 
     if (path === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });   // nginx in front passes each event straight on
-      res.write(`event: hello\ndata: ${JSON.stringify({ ha: { connected: ha.connected, configured: ha.configured, states: ha.states }, sessions, streams, appSession: appsession.get(), vote: vote.state(), build: config.build.version })}\n\n`);   // a panel that reloads mid-vote gets the round (and its QR) back
+      res.write(`event: hello\ndata: ${JSON.stringify({ ha: { connected: ha.connected, configured: ha.configured, states: ha.states }, sessions, streams, appSession: appsession.get(), vote: vote.state(), mystery: shared, build: config.build.version })}\n\n`);   // a panel that reloads mid-vote gets the round (and its QR) back
       clients.add(res);
       hass.panelsChanged();
       if (clients.size === 1) pollSessions(); // first viewer: don't wait for the next poll

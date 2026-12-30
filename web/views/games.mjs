@@ -45,7 +45,8 @@ export function Games() {
   }
   async function launch(game) {
     const pcSource = sources.find((s) => s.id === 'steam' || s.via === 'projector');
-    if (pcSource && current !== pcSource.id && !(await pick(pcSource))) return;   // no game on a screen nobody sees
+    // Not `current`: that already shows a switch still under way, which may yet fail.
+    if (pcSource && (fromSwitcher || g?.active) !== pcSource.id && !(await pick(pcSource))) return;   // no game on a screen nobody sees
     if (await act({ action: 'game_launch', appid: game.appid })) toast(`Launching ${game.name}`);
   }
 

@@ -409,6 +409,6 @@ export function watchedEntities() {
     e.appleTv, e.appleTvRemote, e.plexPlayer, e.projectorPlexPlayer, ...e.musicPlayers, e.roomSpeaker, e.projector, e.projectorShowing, e.projectorPictureSwitch, e.adminRoomSensor, e.adminNearSensor,
     ...e.lights, e.temperature, e.weather, e.occupancy, e.tautulli, e.pictureMode, e.projectorPicture, e.accentSpeed, e.accentIntensity,
     ...e.dogSensors, ...soundbarEntities(e.soundbar), ...Object.values(e.ai || {}),
-    'input_select.theater_scene',
+    'input_select.theater_scene', 'script.theater_all_off',
   ].filter(Boolean);
 }

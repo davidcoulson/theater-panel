@@ -163,6 +163,8 @@ export async function startLive({ navigate } = {}) {
         bootBuild ??= d.build;
         if (d.build !== bootBuild) set({ stale: d.build });
       }
+      // A "surprise me" pick answered while this panel was away goes; one never appears from here.
+      if (getState().mystery && getState().mystery.shared !== d.mystery) clearMystery();
       set({ connected: true, haConnected: d.ha.connected, haConfigured: d.ha.configured, states: d.ha.states, sessions: d.sessions, streams: d.streams || [], vote: d.vote ?? null, appSession: d.appSession || null });
     });
     es.addEventListener('states', (e) => {

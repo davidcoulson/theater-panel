@@ -11,7 +11,7 @@ const COUNTDOWN = 10;      // seconds between the reveal and the film starting
 const SUSPENSE = 1200;     // the shuffle runs at least this long, however fast Plex answers
 
 // onElse: "Something else" on a pick the server made, which gives way to a box of this panel's own.
-export function MysterySheet({ onClose, onElse, filters = [], initial = null }) {
+export function MysterySheet({ onClose, onStart = onClose, onElse, filters = [], initial = null }) {
   const [pick, setPick] = useState(initial);
   const [err, setErr] = useState(null);
   const [left, setLeft] = useState(COUNTDOWN);
@@ -39,7 +39,7 @@ export function MysterySheet({ onClose, onElse, filters = [], initial = null }) 
     return () => clearTimeout(t);
   }, [pick, left]);
 
-  const start = () => { if (pick) { onClose(); play(pick.item, true, { mystery: true }); } };
+  const start = () => { if (pick) { onStart(); play(pick.item, true, pick.shared ? { mystery: pick.shared } : {}); } };
   const it = pick?.item;
   const meta = it ? [it.year, runtime(it.duration), it.rating ? `${it.rating.toFixed(1)}★` : null, ...(it.genres || []).slice(0, 2)].filter(Boolean).join(' · ') : '';
 

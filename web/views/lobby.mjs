@@ -36,12 +36,12 @@ export function Lobby() {
   const [scanOpen, setScanOpen] = useState(false);
   // "#/lobby?mystery=1" opens the box straight away - handy from a Home Assistant automation
   // ("surprise me") and for screenshots.
-  const [mystery, setMystery] = useState(Boolean(route.params.mystery));
+  const [mystery, setMystery] = useState(route.params.mystery === '1' || typeof route.params.mystery === 'number');
   // "Hey Jarvis, surprise me": the server picked and pushed it to every panel.
   const spoken = useStore((s) => s.mystery);
   useEffect(() => { if (spoken) setMystery(false); }, [spoken]);   // its own sheet takes over
   // Answered here: the other panels put theirs away.
-  const dismiss = () => { if (spoken) { clearMystery(); post('/api/mystery/dismiss', {}).catch(() => {}); } };
+  const dismiss = () => { if (spoken) { clearMystery(); post('/api/mystery/dismiss', { id: spoken.shared }).catch(() => {}); } };
   const services = useStore((s) => s.services) || {};
   const countdown = christmasCountdown(new Date(), route.params.countdown === '1');
   const weekday = new Date().toLocaleDateString('en-US', { weekday: 'long' });
@@ -69,7 +69,7 @@ export function Lobby() {
     </div>
     ${streamsOpen && html`<${StreamsSheet} onClose=${() => setStreamsOpen(false)} />`}
     ${scanOpen && html`<${ScanToRequest} onClose=${() => setScanOpen(false)} />`}
-    ${(mystery || spoken) && html`<${MysterySheet} initial=${spoken} key=${spoken?.item?.id || 'box'} onClose=${() => { setMystery(false); dismiss(); }}
+    ${(mystery || spoken) && html`<${MysterySheet} initial=${spoken} key=${spoken?.item?.id || 'box'} onClose=${() => { setMystery(false); dismiss(); }} onStart=${() => { setMystery(false); clearMystery(); }}
       onElse=${() => { setMystery(true); dismiss(); }} />`}
   </main>`;
 }

@@ -25,14 +25,14 @@ export function init(context) {
   ctx = context;
   ctx.ha.on('states', check);
   setInterval(check, 15e3).unref();
-  const { sawPlayback: saw, ...old } = kept('sleep') || {};
+  const { sawPlayback: saw, viaAppleTv: via, ...old } = kept('sleep') || {};
   if (old.mode === 'timer' && old.at > Date.now() - LATE) {
     state = old;
     // Not before Home Assistant is there to turn anything off.
     ctx.ha.once('status', () => { if (state !== old) return; if (old.at > Date.now() - LATE) arm(); else set({}); });
   } else if (old.mode === 'end' && old.armedAt > Date.now() - 12 * 3600e3) {
     state = old;
-    sawPlayback = Boolean(saw);
+    sawPlayback = Boolean(saw); viaAppleTv = Boolean(via);
   }
 }
 
@@ -40,7 +40,7 @@ function arm() {
   timer = setTimeout(() => fire(`after ${state.minutes} minutes`), Math.max(0, state.at - Date.now()));
   timer.unref?.();
 }
-const save = () => keep('sleep', state && { ...state, sawPlayback });
+const save = () => keep('sleep', state && { ...state, sawPlayback, viaAppleTv });
 
 export const get = () => (state ? { ...state, in: state.at ? Math.max(0, state.at - Date.now()) : null } : null);
 
@@ -77,10 +77,10 @@ const blind = () => !ctx.ha.connected || !ctx.polled() || (viaAppleTv && ['unava
 function check() {
   if (!ctx) return;
   if (playing()) {
-    const first = !sawPlayback;
+    const before = `${sawPlayback} ${viaAppleTv}`;
     sawPlayback = true; idleSince = 0;
     viaAppleTv = !ctx.sessions().length && active(config.entities.appleTv);
-    if (first && state) save();
+    if (state && before !== `${sawPlayback} ${viaAppleTv}`) save();
     return;
   }
   if (!sawPlayback) return;                       // nothing has played yet: nothing to end

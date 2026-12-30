@@ -150,7 +150,9 @@ export async function observe(sessions) {
   const mine = sessions.find((s) => String(s.id) === String(plan.item.id));
   if (mine && plan.intermissionAt && !plan.intermissionDone && mine.viewOffset >= plan.intermissionAt) {
     plan.intermissionDone = true; announce();
+    const p = plan;
     await runAction(deps.ha, { action: 'scene', name: 'intermission' });
+    if (plan !== p) return;   // another film was planned meanwhile
   }
   if (!mine && !plan.seen) { if (Date.now() - plan.featureAt > 10 * 60e3) giveBack(plan); return; }   // never started
   if (mine) { if (!plan.seen) { plan.seen = true; keep('tonight', plan); } }

@@ -6,7 +6,8 @@ import { EventEmitter } from 'node:events';
 
 // What an entity id looks like; anything else from the socket is ignored rather than becoming a
 // property name (no "__proto__").
-const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+// The same rule as Home Assistant's own, which allows no leading, trailing or double underscore.
+const ENTITY_ID = /^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)$/;
 
 export class HomeAssistant extends EventEmitter {
   constructor({ url, token, entities }) {

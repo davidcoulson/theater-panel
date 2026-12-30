@@ -16,8 +16,9 @@ let toPanels = () => {};
 let demoBusyUntil = 0; // the Sound sheet's Demo is queued or playing until then
 // The film waiting for the pre-roll to end. All off, Stop, the projector going off or another film calls it off.
 let prerollTimer = null, prerollRun = 0;
-const callOffPreroll = () => { clearTimeout(prerollTimer); prerollRun += 1; };
+export const callOffPreroll = () => { clearTimeout(prerollTimer); prerollRun += 1; };
 const sceneNow = (ha) => ha.states['input_select.theater_scene']?.state;
+const lastAllOff = (ha) => ha.states['script.theater_all_off']?.attributes.last_triggered;
 export const onPanelSound = (fn) => { toPanels = fn; };
 const up = (ha, id) => Boolean(id) && !['unavailable', 'unknown', undefined].includes(ha.states[id]?.state);
 // What the panel plays when no speaker can: its own sounds by path (so the same file plays from
@@ -74,13 +75,15 @@ export async function runAction(ha, body) {
         const speaker = config.soundsOnPanel || standby ? '' : e.roomSpeaker;
         const url = prerollUrl();
         const onSpeaker = up(ha, speaker);
+        const scene = sceneNow(ha), offBefore = lastAllOff(ha);
         await script(ha, 'preroll', { speaker, url: onSpeaker ? url : '' });
         if (!onSpeaker && panelPath(url)) toPanels({ url: panelPath(url) });
         if (run !== prerollRun) return {};   // called off while the lights were going down
-        const scene = sceneNow(ha);
         prerollTimer = setTimeout(() => {
           // All off from a remote or by voice runs in Home Assistant and never passes through here.
-          if (sceneNow(ha) === 'Off' && scene !== 'Off') return console.log('[preroll] room turned off: film not started');
+          // The scene alone does not tell: a film started in a dark room begins on Off.
+          const offNow = lastAllOff(ha);
+          if ((offNow && offNow !== offBefore) || (sceneNow(ha) === 'Off' && scene !== 'Off')) return console.log('[preroll] room turned off: film not started');
           runAction(ha, { ...body, noPreroll: true }).catch((err) => console.warn('[preroll] film did not start:', err.message));
         }, config.preroll.seconds * 1000);
         return { preroll: config.preroll.seconds };
