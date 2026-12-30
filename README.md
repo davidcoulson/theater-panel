@@ -127,7 +127,8 @@ disk (like Tonight's plan), so a restart of the server does not lose it.
 **The slow curtain.** When the film ends and no sleep timer is armed, the house lights come up
 over ninety seconds the way a cinema's do, rather than snapping on. `script.theater_curtain` only
 acts if the room is still set for a movie, so stopping something at lunchtime does nothing.
-`CURTAIN_SECONDS=0` turns it off.
+`CURTAIN_SECONDS=0` turns the panel's own call off; with `theater_auto_lights` on, the playback
+automation in `ha/theater.yaml` starts the same ninety-second fade itself.
 
 **Intermission.** Call for a break - from the panel, a remote, or "hey Jarvis, intermission" -
 and the wall turns into a 1950s drive-in snack bar: a marquee, a countdown, and the concessions

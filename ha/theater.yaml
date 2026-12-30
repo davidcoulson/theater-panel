@@ -350,11 +350,15 @@ script:
   theater_lights_bright:
     alias: "Theater: lights up (lights only)"
     mode: queued
+    fields:
+      seconds:
+        description: How long the lights take to come up
+        example: 4
     sequence:
       # Accents only, warm white: the downlights are too bright after a show.
       - action: light.turn_on
         target: { entity_id: light.home_theater_accent_lights }
-        data: { brightness_pct: 100, rgb_color: [255, 170, 90], transition: 4 }
+        data: { brightness_pct: 100, rgb_color: [255, 170, 90], transition: "{{ seconds | default(4) | int }}" }
       - action: light.turn_off
         target: { entity_id: light.home_theater_wled }
 
@@ -1302,8 +1306,10 @@ automation:
                     match: any
                     state: playing
             sequence:
-              # Lights only: the music player is left alone (see theater_lights_bright).
+              # Lights only: the music player is left alone (see theater_lights_bright). As slow as
+              # theater_curtain, which finds the scene already on Lights up and leaves them be.
               - action: script.theater_lights_bright
+                data: { seconds: 90 }
               - action: input_select.select_option
                 target: { entity_id: input_select.theater_scene }
                 data: { option: Lights up }
