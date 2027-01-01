@@ -5,7 +5,7 @@
 import { render } from 'preact';
 import { useEffect, useErrorBoundary, useRef, useState } from 'preact/hooks';
 import { html, Icon, StrataMark } from './lib/ui.mjs';
-import { endsAt, report, startLive, useStore, useEntity, useAdminHere, clock, getState, setTheater, subscribe, post, get, useLoad, toast, playbackState, openTweaks, closeTweaks, closeTonight, closeGuest, openSound, closeSound } from './lib/api.mjs';
+import { endsAt, report, startLive, useStore, useEntity, useAdminHere, clock, getState, setTheater, subscribe, post, get, useLoad, toast, setDemo, playbackState, openTweaks, closeTweaks, closeTonight, closeGuest, openSound, closeSound } from './lib/api.mjs';
 import { Emblem } from './lib/emblems.mjs';
 import { Particles } from './lib/particles.mjs';
 import { RailGlow } from './lib/effects.mjs';
@@ -55,6 +55,7 @@ export function go(name, params = {}) {
   setTheme(params.theme);
   setAccent(params.accent);
   setCinema(params.cinema);
+  setDemo(name === 'lobby' && params.demo === '1');
   route.name = VIEWS[name] ? name : 'lobby';
   route.params = params;
   if (!params.auto) lastManual = Date.now();
@@ -460,7 +461,7 @@ function App() {
   useEffect(() => {
     const t = setInterval(() => {
       const idleMin = getState().idleMinutes ?? 8;
-      if (idleMin > 0 && !['showtime', 'showing', 'intermission'].includes(route.name) && Date.now() - lastManual > idleMin * 60000) go('showing', { auto: true });
+      if (idleMin > 0 && route.params.demo !== '1' && !['showtime', 'showing', 'intermission'].includes(route.name) && Date.now() - lastManual > idleMin * 60000) go('showing', { auto: true });
     }, 15000);
     const back = () => { if (route.name === 'showing') go('lobby'); };
     addEventListener('pointerdown', back, true);
@@ -559,6 +560,7 @@ setRender(route.params.render ?? '');
 setTheme(route.params.theme ?? '');
 setAccent(route.params.accent ?? '');
 setCinema(route.params.cinema ?? '');
+setDemo(route.name === 'lobby' && route.params.demo === '1');
 startLive({ navigate: goRoute });
 // Is Kiosk Satellite's theater mode reachable (directly, or relayed by the HA page around us)?
 detectTheater().then((t) => {

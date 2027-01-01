@@ -199,7 +199,7 @@ function Continue() {
         <div class="eyebrow" style="white-space:nowrap">${live ? (live.state === 'paused' ? 'Paused' : 'Now playing') : 'Continue watching'}</div>
 
       </div>
-      ${it.showTitle && html`<div class="sub">Season ${it.season}, Episode ${it.episode} · ${it.title}</div>`}
+      ${it.showTitle && html`<div class="sub">Season ${it.season}, Episode ${it.episode}${it.title && ` · ${it.title}`}</div>`}
       <p>${it.summary}</p>
       <div style="flex-grow:1"></div>
       <div>
@@ -524,7 +524,7 @@ function MusicBar() {
   // The art as big as the card allows; the track, then its controls under it. Which player it
   // is lives on the Music page, not here.
   return html`<section class="musicbar dark tx-suede">
-    ${a.entity_picture ? html`<img class="cover" src=${`/api/ha-image?e=${encodeURIComponent(id)}&v=${encodeURIComponent(a.entity_picture)}`} alt="" />` : html`<div class="cover"></div>`}
+    ${a.entity_picture ? html`<img class="cover" src=${`/api/ha-image?e=${encodeURIComponent(id)}&v=${encodeURIComponent(a.entity_picture)}`} alt="" />` : a.cover ? html`<img class="cover" src=${a.cover} alt="" />` : html`<div class="cover"></div>`}
     <div class="mb-body">
       <div style="min-width:0">
         <div class="ellipsis" style="font-size:24px;font-weight:600">${a.media_title || (unavailable ? 'Music player unavailable' : 'Nothing playing')}</div>

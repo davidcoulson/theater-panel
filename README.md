@@ -42,6 +42,11 @@ Kiosk Satellite ──http──▶ theater-panel ──▶ Plex        (library
 Deep links work for everything, e.g. `#/watch?brand=netflix`, `#/request?mode=upcoming`,
 `#/games`, `#/lobby?mystery=1`, which HA can send through `esphome.theater_panel_navigate`.
 
+`#/lobby?demo=1` is the lobby for a screenshot or a visitor: real shows and films that have just come
+out (from Seerr's trending list) with made-up progress and a made-up room, and nothing from the
+house's own history, library or what is playing. Its buttons do nothing. Add `&cinema=0&accent=newyear`
+to pin the look.
+
 ## Picking something
 
 Three ways in, for three different moods.
