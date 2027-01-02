@@ -21,12 +21,14 @@ async function call(path, init) {
 }
 // While a loader starts (see useLoad), the paths it asks for are noted: they name its answer.
 let noting = null;
+const DEMO_REFUSED = 'This is the demo: nothing was changed';
 export const get = (path) => {
   if (demo && DEMO_ANSWERS[path]) return DEMO_ANSWERS[path](loadDemo, call);   // not noted, so never remembered as the real answer
+  if (demo && path.startsWith('/api/plex/')) return Promise.reject(new Error(DEMO_REFUSED));   // anything else would be the house's library
   noting?.push(path); return call(path);
 };
 // The demo's titles are not in Plex and its room is not the real one: nothing it shows is sent.
-export const post = (path, data) => demo ? Promise.reject(new Error('This is the demo: nothing was changed')) : call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+export const post = (path, data) => demo ? Promise.reject(new Error(DEMO_REFUSED)) : call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
 // Errors in the page - a failed request, an exception, a promise nobody caught - go to the
 // server's log with the page they happened on, so a blank card leaves a trace. A few a minute
@@ -92,7 +94,9 @@ const listeners = new Set();
 function set(patch) { real = { ...real, ...patch }; state = demo ? demoState(real) : real; listeners.forEach((l) => l()); }
 // "#/lobby?demo=1": recent releases in place of what the house watches (see demo.mjs).
 let demo = false, demoLoad = null;
-export function setDemo(on) { if (on !== demo) { demo = on; set({}); } }
+// Each visit loads the set again, since its evenings are counted from today, and closes a Tonight
+// sheet left open by the real lobby.
+export function setDemo(on) { if (on !== demo) { demo = on; demoLoad = null; set(on ? { tonightOpen: null } : {}); } }
 const loadDemo = () => (demoLoad ??= Promise.all([1, 2, 3, 4].map((p) => call(`/api/seerr/discover/trending?page=${p}`)))
   .then((pages) => { const d = demoSet(pages.flatMap((p) => p.results)); set({ demo: d }); return d; })
   .catch((e) => { demoLoad = null; throw e; }));
@@ -131,7 +135,7 @@ export const clearMystery = () => set({ mystery: null });
 export const openTweaks = () => set({ tweaks: true });
 export const closeTweaks = () => set({ tweaks: false });
 // Tonight's plan sheet (the Tonight chip, a film's page) and the guest remote's QR sheet.
-export const openTonight = (item = null) => set({ tonightOpen: { item } });
+export const openTonight = (item = null) => (demo ? toast(DEMO_REFUSED, true) : set({ tonightOpen: { item } }));
 export const closeTonight = () => set({ tonightOpen: null });
 export const openGuest = () => set({ guestOpen: true });
 export const closeGuest = () => set({ guestOpen: false });

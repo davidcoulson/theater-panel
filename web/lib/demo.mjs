@@ -30,11 +30,10 @@ export function demoSet(results, now = new Date()) {
 }
 
 // The lobby's own requests, answered from the set instead of the server. load() gives the set,
-// call() asks the server; a path that is not here is asked for real.
+// call() asks the server. Any other Plex path is refused while the demo is on (see get in
+// api.mjs), and the rest are asked for real.
 export const DEMO_ANSWERS = {
   '/api/plex/ondeck?size=8': (load) => load().then((d) => d.deck),
-  '/api/plex/ondeck?size=6': (load) => load().then((d) => d.deck),            // the Tonight sheet
-  '/api/habits': async () => null,
   '/api/calendar?back=1&ahead=1': (load) => load().then((d) => ({ events: d.events })),
   '/api/seerr/requests?take=10': async () => null,
   '/api/seerr/arrivals': async () => [],

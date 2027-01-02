@@ -50,6 +50,8 @@ let setRoute = () => {};
 let lastManual = Date.now();
 let tvGoneSince = null;   // when the Apple TV entity last went unavailable, or null
 export function go(name, params = {}) {
+  // The demo stays until someone leaves it: a film, theater mode or the idle board does not.
+  if (params.auto && route.name === 'lobby' && route.params.demo === '1') return;
   if (params.mystery === '1') params = { ...params, mystery: Date.now() };   // a number stays out of the address, and opens a closed box again
   setRender(params.render);
   setTheme(params.theme);
@@ -461,7 +463,7 @@ function App() {
   useEffect(() => {
     const t = setInterval(() => {
       const idleMin = getState().idleMinutes ?? 8;
-      if (idleMin > 0 && route.params.demo !== '1' && !['showtime', 'showing', 'intermission'].includes(route.name) && Date.now() - lastManual > idleMin * 60000) go('showing', { auto: true });
+      if (idleMin > 0 && !['showtime', 'showing', 'intermission'].includes(route.name) && Date.now() - lastManual > idleMin * 60000) go('showing', { auto: true });
     }, 15000);
     const back = () => { if (route.name === 'showing') go('lobby'); };
     addEventListener('pointerdown', back, true);
