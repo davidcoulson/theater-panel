@@ -121,6 +121,7 @@ function useArrivals() {
 
 function Continue() {
   const [deck, deckErr, retry] = useLoad(() => get('/api/plex/ondeck?size=8'), []);
+  const from = useStore((s) => s.deckFrom) || 'Plex';   // the demo's titles come from Seerr
   const [i, setI] = useState(0);
   const [drag, setDrag] = useState(0);
   const sessions = useStore((s) => s.sessions);
@@ -150,8 +151,8 @@ function Continue() {
       </div>
     </section>`;
   }
-  if (!deck && deckErr) return html`<section class="hero dark tx-suede"><div class="empty" style="flex-grow:1;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center">Plex isn't answering, trying again<button type="button" class="btn ghost" onClick=${retry}>Retry now</button></div></section>`;
-  if (!deck) return html`<section class="hero dark tx-suede"><div class="empty" style="flex-grow:1">Loading Plex…</div></section>`;
+  if (!deck && deckErr) return html`<section class="hero dark tx-suede"><div class="empty" style="flex-grow:1;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center">${from} isn't answering, trying again<button type="button" class="btn ghost" onClick=${retry}>Retry now</button></div></section>`;
+  if (!deck) return html`<section class="hero dark tx-suede"><div class="empty" style="flex-grow:1">Loading ${from}…</div></section>`;
   if (!deck.length) return html`<section class="hero dark tx-suede"><div class="empty" style="flex-grow:1;color:#C7B39E">Nothing in progress. Pick something from Watch.</div></section>`;
   const it = deck[i % deck.length];
   // When the theater is already playing this title the card follows the live session, not the deck.

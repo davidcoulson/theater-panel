@@ -19,6 +19,6 @@ assert.deepEqual(demoSet([], now), { deck: [], events: [], music: {} });
 const real = { title: 'SECRET' };
 const s = demoState({ demo: set, entities: { projector: 'p', projectorShowing: 'sh', musicPlayers: ['m'], lights: ['l'], dogSensors: ['d'] }, projectorApps: [{ package: 'plex' }],
   states: { p: { state: 'playing', attributes: { app_id: 'SECRET' } }, sh: { state: 'SECRET' }, m: { state: 'playing', attributes: { media_title: 'SECRET' } } },
-  sessions: [real], streams: [real], appSession: real, tonight: real, mystery: real, rate: real, vote: real });
+  sessions: [real], streams: [real], appSession: real, tonight: real, mystery: real, rate: real, vote: real, sound: real });
 assert.ok(!JSON.stringify(s).includes('SECRET'), 'something really playing shows through');
 console.log('demo set ok');

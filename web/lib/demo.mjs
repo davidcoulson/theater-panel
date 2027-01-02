@@ -56,5 +56,6 @@ export function demoState(s) {
   const player = e.musicPlayers?.[0];
   if (player) states[player] = { state: s.demo?.music.media_title ? 'playing' : 'idle', attributes: { volume_level: 0.35, media_position: 48, media_duration: 214, ...s.demo?.music } };
   return { ...s, states, entities: { ...e, dogSensors: [], ai: null, soundbar: e.soundbar && { ...e.soundbar, rears: [] } },
-    sessions: [], streams: [], appSession: null, tonight: null, mystery: null, rate: null, vote: null, sleep: null, pauseWarn: null };
+    sessions: [], streams: [], appSession: null, tonight: null, mystery: null, rate: null, vote: null, sleep: null, pauseWarn: null, sound: null,
+    deckFrom: 'Seerr' };   // who the Continue card waits for, and names when it does not answer
 }
