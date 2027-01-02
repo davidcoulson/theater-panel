@@ -1,5 +1,5 @@
-# ht-kiosk.coulson.io -> the theater panel on Unraid (10.2.3.4:8787), through the k3s Traefik
-# ingress that already serves *.coulson.io (sonarr.coulson.io etc.).
+# panel.example.com -> the theater panel on Unraid (port 8787), through the k3s Traefik
+# ingress that already serves *.example.com (sonarr.example.com etc.).
 #
 #   kubectl apply -f k3s-ht-kiosk.yaml
 #
@@ -32,7 +32,7 @@ ports:
     port: 8787
     protocol: TCP
 endpoints:
-  - addresses: ["10.2.3.4"]
+  - addresses: ["192.0.2.10"]   # the Unraid host
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -42,9 +42,9 @@ metadata:
 spec:
   entryPoints: [websecure]
   routes:
-    - match: Host(`ht-kiosk.coulson.io`)
+    - match: Host(`panel.example.com`)
       kind: Rule
       services:
         - name: theater-panel
           port: 8787
-  tls: {}   # default certificate (the *.coulson.io wildcard); copy Sonarr's tls block if it names a secret
+  tls: {}   # default certificate (the *.example.com wildcard); copy Sonarr's tls block if it names a secret

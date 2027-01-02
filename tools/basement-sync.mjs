@@ -4,7 +4,7 @@
 // specifier ('preact', 'preact/hooks', 'htm') is rewritten to a relative path on the way in.
 //
 //   node tools/basement-sync.mjs           then
-//   scp -r web/basement hassio@10.2.3.6:/config/www/
+//   scp -r web/basement hassio@ha.example.com:/config/www/
 //
 // web/basement/basement-panel.js and dev.html are source; everything else here is copied.
 

@@ -3,7 +3,7 @@
 
 const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-// "10.2.0.0/16", "10.2.3.4", "192.168.1.0/24" -> a test function. IPv6 is compared as text.
+// "192.0.2.0/24", "192.0.2.4", "192.168.1.0/24" -> a test function. IPv6 is compared as text.
 function matcher(rule) {
   const [addr, bitsRaw] = rule.trim().split('/');
   const m = V4.exec(addr);

@@ -1,8 +1,16 @@
 plugins { id 'com.android.application' }
+def local = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { local.load(it) }
 android {
     namespace 'io.coulson.tplauncher'
     compileSdk 35
-    defaultConfig { applicationId 'io.coulson.tplauncher'; minSdk 21; targetSdk 28; versionCode 1; versionName '1.0' }
+    defaultConfig { applicationId 'io.coulson.tplauncher'; minSdk 21; targetSdk 28; versionCode 1; versionName '1.0'
+        buildConfigField 'String', 'PANEL_URL', "\"${local.getProperty('panel.url', 'http://panel.example.com:8787')}\""
+        buildConfigField 'String', 'WEATHER_LAT', "\"${local.getProperty('weather.lat', '')}\""
+        buildConfigField 'String', 'WEATHER_LON', "\"${local.getProperty('weather.lon', '')}\""
+    }
+    buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes { release { signingConfig signingConfigs.debug } }
 }

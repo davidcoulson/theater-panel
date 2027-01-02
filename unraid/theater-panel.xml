@@ -25,7 +25,7 @@
   <Category>MediaApp:Video HomeAutomation:</Category>
   <WebUI>http://[IP]:[PORT:8787]/admin</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/davidcoulson/theater-panel/main/unraid/theater-panel.xml</TemplateURL>
-  <Icon>https://ht-kiosk.coulson.io/assets/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/davidcoulson/theater-panel/main/web/assets/icon.png</Icon>
   <!-- Unraid's nobody:users, so the appdata folders stay writable. Autostart is the Docker page toggle. -->
   <ExtraParams>--user 99:100</ExtraParams>
   <PostArgs/>
@@ -34,19 +34,19 @@
   <DonateLink/>
   <Requires/>
 
-  <Config Name="Web UI port" Target="8787" Default="8787" Mode="tcp" Description="The panel. The k3s route for ht-kiosk.coulson.io points at this port on the Unraid host (10.2.3.4)." Type="Port" Display="always" Required="true" Mask="false">8787</Config>
+  <Config Name="Web UI port" Target="8787" Default="8787" Mode="tcp" Description="The panel. A k3s route for panel.example.com points at this port on the Unraid host." Type="Port" Display="always" Required="true" Mask="false">8787</Config>
   <Config Name="Data (image cache)" Target="/data" Default="/mnt/user/appdata/theater-panel/data" Mode="rw" Description="Poster and artwork cache." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/theater-panel/data</Config>
   <Config Name="Config (games.json)" Target="/app/config" Default="/mnt/user/appdata/theater-panel/config" Mode="ro" Description="Holds games.json (HDMI switcher, consoles, gaming PC)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/theater-panel/config</Config>
 
   <Config Name="Admin password" Target="ADMIN_PASSWORD" Default="" Mode="" Description="Turns on the settings page at /admin (everything below can then be changed there without editing the container)." Type="Variable" Display="always" Required="false" Mask="true"/>
-  <Config Name="Home Assistant URL" Target="HA_URL" Default="http://10.2.3.6:8123" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="false">http://10.2.3.6:8123</Config>
+  <Config Name="Home Assistant URL" Target="HA_URL" Default="" Mode="" Description="e.g. http://ha.example.com:8123" Type="Variable" Display="always" Required="true" Mask="false"/>
   <Config Name="Home Assistant token" Target="HA_TOKEN" Default="" Mode="" Description="Long-lived access token (HA profile > Security)." Type="Variable" Display="always" Required="true" Mask="true"/>
-  <Config Name="Plex URL" Target="PLEX_URL" Default="http://10.2.6.3:32400" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="false">http://10.2.6.3:32400</Config>
+  <Config Name="Plex URL" Target="PLEX_URL" Default="" Mode="" Description="e.g. http://plex.example.com:32400" Type="Variable" Display="always" Required="true" Mask="false"/>
   <Config Name="Plex token" Target="PLEX_TOKEN" Default="" Mode="" Description="X-Plex-Token of the server owner." Type="Variable" Display="always" Required="true" Mask="true"/>
   <Config Name="Plex libraries" Target="PLEX_LIBRARIES" Default="4K Movies,Movies,TV Shows" Mode="" Description="Library tabs, in order, comma-separated. Empty shows every movie and TV library." Type="Variable" Display="always" Required="false" Mask="false">4K Movies,Movies,TV Shows</Config>
-  <Config Name="Seerr URL" Target="SEERR_URL" Default="http://seerr.dkr.coulson.io:5055" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="false">http://seerr.dkr.coulson.io:5055</Config>
+  <Config Name="Seerr URL" Target="SEERR_URL" Default="" Mode="" Description="e.g. http://seerr.example.com:5055" Type="Variable" Display="always" Required="true" Mask="false"/>
   <Config Name="Seerr API key" Target="SEERR_API_KEY" Default="" Mode="" Description="Seerr > Settings > General > API Key." Type="Variable" Display="always" Required="true" Mask="true"/>
-  <Config Name="Frame ancestors" Target="FRAME_ANCESTORS" Default="https://home-iot.coulson.io" Mode="" Description="Origins allowed to embed the panel (the Home Assistant dashboard Kiosk Satellite shows), space- or comma-separated." Type="Variable" Display="always" Required="true" Mask="false">https://home-iot.coulson.io</Config>
+  <Config Name="Frame ancestors" Target="FRAME_ANCESTORS" Default="" Mode="" Description="Origins allowed to embed the panel (the Home Assistant dashboard Kiosk Satellite shows), space- or comma-separated, e.g. https://ha.example.com." Type="Variable" Display="always" Required="true" Mask="false"/>
 
   <Config Name="Projector entity" Target="ENTITY_PROJECTOR" Default="media_player.theater_projector" Mode="" Description="Android Debug Bridge media_player for the NexiGo." Type="Variable" Display="always" Required="false" Mask="false">media_player.theater_projector</Config>
   <Config Name="Projector apps" Target="PROJECTOR_APPS" Default="Plex=com.edde746.plezy,YouTube=org.smarttube.stable,Moonlight=com.limelight" Mode="" Description="Apps on the Projector card, as Name=package pairs (comma-separated). They open on the projector over ADB." Type="Variable" Display="always" Required="false" Mask="false">Plex=com.edde746.plezy,YouTube=org.smarttube.stable,Moonlight=com.limelight</Config>
@@ -59,9 +59,9 @@
   <Config Name="Seerr user id" Target="SEERR_USER_ID" Default="" Mode="" Description="Make requests as this Seerr user instead of the API key's owner." Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Seerr region" Target="SEERR_REGION" Default="US" Mode="" Description="Region for streaming-service lookups." Type="Variable" Display="advanced" Required="false" Mask="false">US</Config>
   <Config Name="Panel key" Target="PANEL_KEY" Default="" Mode="" Description="Shared key; clients open the panel once with ?key=... and keep a cookie. Empty makes one on first run (shown on /admin)." Type="Variable" Display="advanced" Required="false" Mask="true"/>
-  <!-- Through the k3s Traefik ingress every request arrives from a k3s node, so the node range (10.2.x) has to be
+  <!-- Through the k3s Traefik ingress every request arrives from a k3s node, so the node range has to be
        trusted here or clients on a trusted network look like the proxy. The default is the panel's own (Docker's networks). -->
-  <Config Name="Trusted proxies" Target="TRUSTED_PROXIES" Default="127.0.0.1,::1,172.16.0.0/12" Mode="" Description="Proxies whose X-Forwarded-For is believed, comma-separated CIDRs. Add the k3s nodes (e.g. 10.2.3.0/24) when ht-kiosk comes through the k3s ingress." Type="Variable" Display="advanced" Required="false" Mask="false">127.0.0.1,::1,172.16.0.0/12</Config>
+  <Config Name="Trusted proxies" Target="TRUSTED_PROXIES" Default="127.0.0.1,::1,172.16.0.0/12" Mode="" Description="Proxies whose X-Forwarded-For is believed, comma-separated CIDRs. Add the k3s nodes (e.g. 192.0.2.0/24) when ht-kiosk comes through the k3s ingress." Type="Variable" Display="advanced" Required="false" Mask="false">127.0.0.1,::1,172.16.0.0/12</Config>
   <Config Name="Quality badges" Target="SHOW_QUALITY_BADGES" Default="true" Mode="" Description="4K / HDR / Dolby Vision labels on posters." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
   <Config Name="Network badges" Target="SHOW_NETWORK_BADGES" Default="false" Mode="" Description="Streaming network labels on posters." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
   <Config Name="Image cache size (MB)" Target="IMAGE_CACHE_MB" Default="512" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">512</Config>
