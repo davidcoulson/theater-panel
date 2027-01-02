@@ -5,7 +5,7 @@
 import { render } from 'preact';
 import { useEffect, useErrorBoundary, useRef, useState } from 'preact/hooks';
 import { html, Icon, StrataMark } from './lib/ui.mjs';
-import { endsAt, report, startLive, useStore, useEntity, useAdminHere, clock, getState, setTheater, subscribe, post, get, useLoad, toast, playbackState, openTweaks, closeTweaks, closeTonight, closeGuest, openSound, closeSound } from './lib/api.mjs';
+import { endsAt, report, startLive, useStore, useEntity, useAdminHere, clock, getState, setTheater, subscribe, post, get, useLoad, toast, setDemo, playbackState, openTweaks, closeTweaks, closeTonight, closeGuest, openSound, closeSound } from './lib/api.mjs';
 import { Emblem } from './lib/emblems.mjs';
 import { Particles } from './lib/particles.mjs';
 import { RailGlow } from './lib/effects.mjs';
@@ -50,11 +50,14 @@ let setRoute = () => {};
 let lastManual = Date.now();
 let tvGoneSince = null;   // when the Apple TV entity last went unavailable, or null
 export function go(name, params = {}) {
+  // The demo stays until someone leaves it: a film, theater mode or the idle board does not.
+  if (params.auto && route.name === 'lobby' && route.params.demo === '1') return;
   if (params.mystery === '1') params = { ...params, mystery: Date.now() };   // a number stays out of the address, and opens a closed box again
   setRender(params.render);
   setTheme(params.theme);
   setAccent(params.accent);
   setCinema(params.cinema);
+  setDemo(name === 'lobby' && params.demo === '1');
   route.name = VIEWS[name] ? name : 'lobby';
   route.params = params;
   if (!params.auto) lastManual = Date.now();
@@ -559,6 +562,7 @@ setRender(route.params.render ?? '');
 setTheme(route.params.theme ?? '');
 setAccent(route.params.accent ?? '');
 setCinema(route.params.cinema ?? '');
+setDemo(route.name === 'lobby' && route.params.demo === '1');
 startLive({ navigate: goRoute });
 // Is Kiosk Satellite's theater mode reachable (directly, or relayed by the HA page around us)?
 detectTheater().then((t) => {

@@ -1,6 +1,7 @@
 // Talking to the panel server: JSON fetches, actions, and a live store fed by the SSE stream.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { DEMO_ANSWERS, demoSet, demoState } from './demo.mjs';
 
 // Requests give up after 20 s, so one that hangs fails (and useLoad tries again) instead of
 // leaving a card at "Loading..." for good. Failures are reported to the server's log.
@@ -20,8 +21,14 @@ async function call(path, init) {
 }
 // While a loader starts (see useLoad), the paths it asks for are noted: they name its answer.
 let noting = null;
-export const get = (path) => { noting?.push(path); return call(path); };
-export const post = (path, data) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+const DEMO_REFUSED = 'This is the demo: nothing was changed';
+export const get = (path) => {
+  if (demo && DEMO_ANSWERS[path]) return DEMO_ANSWERS[path](loadDemo, call);   // not noted, so never remembered as the real answer
+  if (demo && path.startsWith('/api/plex/')) return Promise.reject(new Error(DEMO_REFUSED));   // anything else would be the house's library
+  noting?.push(path); return call(path);
+};
+// The demo's titles are not in Plex and its room is not the real one: nothing it shows is sent.
+export const post = (path, data) => demo ? Promise.reject(new Error(DEMO_REFUSED)) : call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
 // Errors in the page - a failed request, an exception, a promise nobody caught - go to the
 // server's log with the page they happened on, so a blank card leaves a trace. A few a minute
@@ -81,9 +88,18 @@ export async function act(data) {
 
 // ---------- live store ----------
 
-let state = { vote: null, sleep: null, mystery: null, rate: null, preroll: {}, streams: [], connected: null, haConnected: false, haConfigured: true, states: {}, sessions: [], entities: {}, ui: {}, theater: null, toast: null };
+let real = { vote: null, sleep: null, mystery: null, rate: null, preroll: {}, streams: [], connected: null, haConnected: false, haConfigured: true, states: {}, sessions: [], entities: {}, ui: {}, theater: null, toast: null };
+let state = real;     // what the page sees: the real one, or the demo's version of it
 const listeners = new Set();
-function set(patch) { state = { ...state, ...patch }; listeners.forEach((l) => l()); }
+function set(patch) { real = { ...real, ...patch }; state = demo ? demoState(real) : real; listeners.forEach((l) => l()); }
+// "#/lobby?demo=1": recent releases in place of what the house watches (see demo.mjs).
+let demo = false, demoLoad = null;
+// Each visit loads the set again, since its evenings are counted from today, and closes a Tonight
+// sheet left open by the real lobby.
+export function setDemo(on) { if (on !== demo) { demo = on; demoLoad = null; set(on ? { tonightOpen: null } : {}); } }
+const loadDemo = () => (demoLoad ??= Promise.all([1, 2, 3, 4].map((p) => call(`/api/seerr/discover/trending?page=${p}`)))
+  .then((pages) => { const d = demoSet(pages.flatMap((p) => p.results)); set({ demo: d }); return d; })
+  .catch((e) => { demoLoad = null; throw e; }));
 export const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
 // Re-render only when the selected slice changes (compared shallowly by JSON for objects).
 export function useStore(select = (s) => s) {
@@ -119,7 +135,7 @@ export const clearMystery = () => set({ mystery: null });
 export const openTweaks = () => set({ tweaks: true });
 export const closeTweaks = () => set({ tweaks: false });
 // Tonight's plan sheet (the Tonight chip, a film's page) and the guest remote's QR sheet.
-export const openTonight = (item = null) => set({ tonightOpen: { item } });
+export const openTonight = (item = null) => (demo ? toast(DEMO_REFUSED, true) : set({ tonightOpen: { item } }));
 export const closeTonight = () => set({ tonightOpen: null });
 export const openGuest = () => set({ guestOpen: true });
 export const closeGuest = () => set({ guestOpen: false });
@@ -164,12 +180,12 @@ export async function startLive({ navigate } = {}) {
         if (d.build !== bootBuild) set({ stale: d.build });
       }
       // A "surprise me" pick answered while this panel was away goes; one never appears from here.
-      if (getState().mystery && getState().mystery.shared !== d.mystery) clearMystery();
+      if (real.mystery && real.mystery.shared !== d.mystery) clearMystery();
       set({ connected: true, haConnected: d.ha.connected, haConfigured: d.ha.configured, states: d.ha.states, sessions: d.sessions, streams: d.streams || [], vote: d.vote ?? null, appSession: d.appSession || null });
     });
     es.addEventListener('states', (e) => {
       const changed = JSON.parse(e.data);
-      const states = { ...state.states };
+      const states = { ...real.states };
       for (const [id, s] of Object.entries(changed)) { if (s) states[id] = s; else delete states[id]; }
       set({ states });
     });
