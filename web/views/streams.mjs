@@ -7,9 +7,9 @@ import { useStore, runtime } from '../lib/api.mjs';
 // #/lobby?streams=demo fills the pill with example streams, to check the layout when the server
 // is quiet.
 const DEMO = [
-  { key: 'd1', title: 'Avatar: Fire and Ash', type: 'movie', year: 2025, user: 'David', player: 'AURORA PRO', product: 'Plezy', state: 'playing', viewOffset: 2469133, duration: 11400000, source: '4K · HEVC · DV', audio: 'TRUEHD 8ch', decision: 'Direct play', bandwidth: 78000, location: 'lan' },
-  { key: 'd2', showTitle: 'The Office', season: 3, episode: 12, title: 'Traveling Salesmen', type: 'episode', user: 'Eilee', player: 'iPhone', product: 'Plex for iOS', state: 'playing', viewOffset: 540000, duration: 1320000, source: '1080p · H264', audio: 'AAC 2ch', decision: 'Transcode', hw: true, bandwidth: 4200, location: 'wan' },
-  { key: 'd3', title: 'Band of Brothers', showTitle: 'Band of Brothers', season: 1, episode: 2, type: 'episode', user: 'Jack', player: 'Roku Ultra', product: 'Plex for Roku', state: 'paused', viewOffset: 1500000, duration: 3300000, source: '1080p · H264', audio: 'EAC3 6ch', decision: 'Direct stream', bandwidth: 12000, location: 'lan' },
+  { key: 'd1', title: 'Avatar: Fire and Ash', type: 'movie', year: 2025, user: 'Alex', player: 'AURORA PRO', product: 'Plezy', state: 'playing', viewOffset: 2469133, duration: 11400000, source: '4K · HEVC · DV', audio: 'TRUEHD 8ch', decision: 'Direct play', bandwidth: 78000, location: 'lan' },
+  { key: 'd2', showTitle: 'The Office', season: 3, episode: 12, title: 'Traveling Salesmen', type: 'episode', user: 'Sam', player: 'iPhone', product: 'Plex for iOS', state: 'playing', viewOffset: 540000, duration: 1320000, source: '1080p · H264', audio: 'AAC 2ch', decision: 'Transcode', hw: true, bandwidth: 4200, location: 'wan' },
+  { key: 'd3', title: 'Band of Brothers', showTitle: 'Band of Brothers', season: 1, episode: 2, type: 'episode', user: 'Jo', player: 'Roku Ultra', product: 'Plex for Roku', state: 'paused', viewOffset: 1500000, duration: 3300000, source: '1080p · H264', audio: 'EAC3 6ch', decision: 'Direct stream', bandwidth: 12000, location: 'lan' },
 ];
 
 export const useStreams = () => {

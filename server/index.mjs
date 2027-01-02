@@ -667,7 +667,7 @@ post(/^\/api\/action$/, async (m, q, body) => {
 });
 
 // The panel runs inside Home Assistant's Webpage dashboard, so it must be frameable by HA
-// (and nothing else): its own origin plus FRAME_ANCESTORS (e.g. https://home-iot.coulson.io).
+// (and nothing else): its own origin plus FRAME_ANCESTORS (e.g. https://ha.example.com).
 // The admin page is never frameable.
 // The panel's own pages carry a couple of inline scripts (the import map, the voting page). They
 // are allowed by hash, so a stray injected script still cannot run.

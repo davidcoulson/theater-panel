@@ -239,7 +239,7 @@ cp .env.example .env    # fill in HA, Plex and Seerr
 docker compose up -d
 ```
 
-With Traefik, the panel is at `https://ht-kiosk.coulson.io` (set `PANEL_HOST`, `TRAEFIK_NETWORK`,
+With Traefik, the panel is at `https://panel.example.com` (set `PANEL_HOST`, `TRAEFIK_NETWORK`,
 `TRAEFIK_ENTRYPOINT` and `TRAEFIK_CERTRESOLVER` in `.env` to match your Traefik). Without it,
 open `http://<host>:8787`. Set that URL as Kiosk Satellite's start URL.
 
@@ -250,7 +250,7 @@ For development without Docker: `npm install` and `npm run dev` (Node 22 or newe
 
 ### Settings page
 
-Set `ADMIN_PASSWORD` on the container and open `/admin` (e.g. `https://ht-kiosk.coulson.io/admin`)
+Set `ADMIN_PASSWORD` on the container and open `/admin` (e.g. `https://panel.example.com/admin`)
 from a laptop. It has a menu down the left: Overview, Connections (Home Assistant, Plex, Seerr),
 Room (entities, lights), Projector apps (and the pre-roll), Display (theme, accent, weather,
 birthdays) and Access. Everything the panel does can be changed there and it picks changes up
@@ -304,11 +304,11 @@ What it exposes:
 3. For playback: in Plex on the Apple TV, turn on **Advertise as player**, open Plex, press
    **Scan clients** on the Plex integration, and set `ENTITY_PLEX_PLAYER` to the new entity.
 4. Kiosk Satellite (fork build 2026.9.69-djc-2026.09.21.04 or later) opens a Home Assistant
-   **Webpage dashboard** whose URL is this panel (https://ht-kiosk.coulson.io), with HA kiosk mode
+   **Webpage dashboard** whose URL is this panel (https://panel.example.com), with HA kiosk mode
    hiding the header and sidebar. Voice Satellite runs in the HA page around the panel. In KS,
-   set **Page allowed from a frame** to exactly `https://ht-kiosk.coulson.io` so the HA page
+   set **Page allowed from a frame** to exactly `https://panel.example.com` so the HA page
    relays theater mode to the panel. `FRAME_ANCESTORS` must include HA's origin
-   (`https://home-iot.coulson.io`), and Traefik must not add an `X-Frame-Options: DENY` header.
+   (`https://ha.example.com`), and Traefik must not add an `X-Frame-Options: DENY` header.
 
 ### Kiosk Satellite theater mode
 

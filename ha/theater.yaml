@@ -248,7 +248,7 @@ script:
         example: media_player.home_theater_2
       url:
         description: URL of the sound
-        example: https://ht-kiosk.coulson.io/assets/intermission.mp3
+        example: https://panel.example.com/assets/intermission.mp3
     sequence:
       - condition: template
         # A real boolean: "speaker and url" renders the URL itself, which HA reads as false.
@@ -319,7 +319,7 @@ script:
         example: media_player.home_theater_2
       url:
         description: URL of the sound
-        example: https://ht-kiosk.coulson.io/assets/preroll.mp3
+        example: https://panel.example.com/assets/preroll.mp3
     sequence:
       - action: light.turn_off
         target: { entity_id: light.media_room_downlights }

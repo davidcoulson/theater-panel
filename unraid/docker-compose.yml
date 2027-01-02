@@ -29,19 +29,19 @@ services:
       # publishes nothing.
       default: {}
       traefik:
-        # Only for a macvlan/ipvlan network (containers with their own 10.2.6.x address,
+        # Only for a macvlan/ipvlan network (containers with their own LAN address,
         # like Seerr and Traefik). Delete this line if Traefik's network is a plain bridge.
         ipv4_address: ${PANEL_IP:?set PANEL_IP in the stack's ENV file, or delete the ipv4_address line for a bridge network}
     labels:
       traefik.enable: "true"
       traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
-      traefik.http.routers.theater-panel.rule: Host(`${PANEL_HOST:-ht-kiosk.coulson.io}`)
+      traefik.http.routers.theater-panel.rule: Host(`${PANEL_HOST:-panel.example.com}`)
       traefik.http.routers.theater-panel.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
       traefik.http.routers.theater-panel.tls: "true"
       traefik.http.routers.theater-panel.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-}
       traefik.http.services.theater-panel.loadbalancer.server.port: "8787"
-      net.unraid.docker.icon: https://ht-kiosk.coulson.io/assets/icon.png
-      net.unraid.docker.webui: https://ht-kiosk.coulson.io/admin
+      net.unraid.docker.icon: https://${PANEL_HOST:-panel.example.com}/assets/icon.png
+      net.unraid.docker.webui: https://${PANEL_HOST:-panel.example.com}/admin
 
 networks:
   traefik:

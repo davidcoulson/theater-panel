@@ -12,7 +12,7 @@ import * as plex from './plex.mjs';
 
 // type: text | secret | entity | list (comma-separated) | libraries | effects | select | bool | apps (Name=package list)
 export const FIELDS = [
-  { group: 'Home Assistant', key: 'HA_URL', label: 'URL', type: 'text', placeholder: 'http://10.2.3.6:8123' },
+  { group: 'Home Assistant', key: 'HA_URL', label: 'URL', type: 'text', placeholder: 'http://192.0.2.10:8123' },
   { group: 'Home Assistant', key: 'HA_TOKEN', label: 'Long-lived access token', type: 'secret' },
 
   { group: 'Home Assistant device', key: 'ESPHOME_ENABLED', label: 'Appear in Home Assistant as a device', type: 'bool', default: true, help: 'The panel speaks the ESPHome native API, so Home Assistant\'s own ESPHome integration adds it like a board: theme, accent, cinema mode, sleep timer, scenes and the Mystery box as controls, what is playing as sensors, and play/navigate/voice as actions. Add it under Settings > Devices & services > ESPHome with this container\'s address and the port below.' },
@@ -23,7 +23,7 @@ export const FIELDS = [
   { group: 'Home Assistant device', key: 'ESPHOME_AREA', label: 'Suggested area', type: 'text', placeholder: 'Home Theater' },
   { group: 'Home Assistant device', key: 'ESPHOME_MDNS', label: 'Announce over mDNS', type: 'bool', default: false, help: 'Only useful when the container shares a network segment with Home Assistant (host networking). On a bridge or macvlan network add the device by address instead.' },
 
-  { group: 'Plex', key: 'PLEX_URL', label: 'URL', type: 'text', placeholder: 'http://10.2.6.3:32400' },
+  { group: 'Plex', key: 'PLEX_URL', label: 'URL', type: 'text', placeholder: 'http://192.0.2.11:32400' },
   { group: 'Plex', key: 'PLEX_TOKEN', label: 'Token', type: 'secret' },
   { group: 'Plex', key: 'PLEX_ACCOUNT_TOKEN', label: 'Plex account', type: 'plexlogin', help: 'For the watchlist, which lives on plex.tv rather than on the server. Sign in with the button; the panel gets a token from plex.tv and never sees the password.' },
   { group: 'Plex', key: 'PLEX_LIBRARIES', label: 'Libraries, in tab order', type: 'libraries', help: 'Movie libraries are merged into one Movies tab. Blank shows every movie and TV library.' },
@@ -47,16 +47,16 @@ export const FIELDS = [
   { group: 'Mystery box', key: 'MYSTERY_STUDIOS_EXCLUDE', label: 'Never these studios', type: 'list', help: 'Studio names as Plex shows them, matched loosely: "Hallmark" catches Hallmark Media and Hallmark Channel. Applies whatever else is on.' },
 
   { group: 'Seerr', key: 'SEERR_URL', label: 'URL', type: 'text' },
-  { group: 'Seerr', key: 'SEERR_PUBLIC_URL', label: 'Address for phones', type: 'text', placeholder: 'https://seerr.bauercoulson.com', help: "What the Scan to request QR opens on a guest's phone. The URL above is how the panel reaches Seerr on your network; this is how a phone reaches it from anywhere. Blank uses the URL above." },
+  { group: 'Seerr', key: 'SEERR_PUBLIC_URL', label: 'Address for phones', type: 'text', placeholder: 'https://seerr.example.com', help: "What the Scan to request QR opens on a guest's phone. The URL above is how the panel reaches Seerr on your network; this is how a phone reaches it from anywhere. Blank uses the URL above." },
   { group: 'Seerr', key: 'SEERR_API_KEY', label: 'API key', type: 'secret' },
   { group: 'Seerr', key: 'SEERR_USER_ID', label: 'Request as user id', type: 'text' },
   { group: 'Seerr', key: 'SEERR_REGION', label: 'Streaming region', type: 'text', placeholder: 'US' },
 
-  { group: 'Calendar', key: 'SONARR_URL', label: 'Sonarr URL', type: 'text', placeholder: 'http://10.2.6.10:8989', help: 'The Calendar tab reads Sonarr and Radarr directly. Each one is optional; leave a URL blank to skip it.' },
+  { group: 'Calendar', key: 'SONARR_URL', label: 'Sonarr URL', type: 'text', placeholder: 'http://192.0.2.12:8989', help: 'The Calendar tab reads Sonarr and Radarr directly. Each one is optional; leave a URL blank to skip it.' },
   { group: 'Calendar', key: 'SONARR_API_KEY', label: 'Sonarr API key', type: 'secret', help: 'Sonarr > Settings > General > API Key.' },
-  { group: 'Calendar', key: 'RADARR_URL', label: 'Radarr URL', type: 'text', placeholder: 'http://10.2.6.8:7878' },
+  { group: 'Calendar', key: 'RADARR_URL', label: 'Radarr URL', type: 'text', placeholder: 'http://192.0.2.13:7878' },
   { group: 'Calendar', key: 'RADARR_API_KEY', label: 'Radarr API key', type: 'secret' },
-  { group: 'Calendar', key: 'RADARR4K_URL', label: 'Radarr 4K URL', type: 'text', placeholder: 'http://10.2.6.9:7878', help: 'A second Radarr that keeps 4K copies. A film in both shows once, with a 4K badge.' },
+  { group: 'Calendar', key: 'RADARR4K_URL', label: 'Radarr 4K URL', type: 'text', placeholder: 'http://192.0.2.14:7878', help: 'A second Radarr that keeps 4K copies. A film in both shows once, with a 4K badge.' },
   { group: 'Calendar', key: 'RADARR4K_API_KEY', label: 'Radarr 4K API key', type: 'secret' },
 
   { group: 'TMDB', key: 'TMDB_API_KEY', label: 'API key', type: 'secret', help: 'Free, from themoviedb.org > Settings > API (the v3 key or the v4 read access token, either works). Only public lists are read. Blank: the holiday shelves come from Kometa\'s collections and TMDB\'s tags instead.' },
@@ -79,9 +79,9 @@ export const FIELDS = [
   { group: 'Soundbar', key: 'SOUNDBAR_REARS', label: 'Rear speaker channels', type: 'list', placeholder: 'left, right', help: 'The channels the integration names the detachable rears by. Their battery, charging and docked sensors follow.' },
   { group: 'Soundbar', key: 'SOUNDBAR_STEP', label: 'Volume step', type: 'text', placeholder: '2', help: 'How much one tap of volume up or down moves the bar (0-100).' },
   { group: 'Soundbar', key: 'SOUNDBAR_MOVIE_SMART', label: 'Movie time turns Smart mode on and Night mode off', type: 'bool', default: true },
-  { group: 'Soundbar', key: 'THX_URL', label: 'THX sound URL', type: 'text', placeholder: 'https://home-iot.coulson.io/local/theater/thx.mp3', help: 'The Deep Note, played on the theater speaker after a five-second countdown from the Sound sheet. Blank hides the button.' },
+  { group: 'Soundbar', key: 'THX_URL', label: 'THX sound URL', type: 'text', placeholder: 'https://ha.example.com/local/theater/thx.mp3', help: 'The Deep Note, played on the theater speaker after a five-second countdown from the Sound sheet. Blank hides the button.' },
   { group: 'Soundbar', key: 'THX_PLEX_TITLE', label: 'THX video, by Plex title', type: 'text', placeholder: 'THX Deep Note Genesis', help: 'The THX button plays this clip through Plex on the projector, so it has to be in a Plex library (a Movies-type library on the Pre-Roll folder works). Matched by title. If Plex has no such title the button falls back to the sound URL above.' },
-  { group: 'NeXroll', key: 'NEXROLL_URL', label: 'URL', type: 'text', placeholder: 'http://10.2.6.46:9393', help: 'NeXroll, the pre-roll manager. Blank turns the pre-roll picker and the seasonal switching off.' },
+  { group: 'NeXroll', key: 'NEXROLL_URL', label: 'URL', type: 'text', placeholder: 'http://192.0.2.15:9393', help: 'NeXroll, the pre-roll manager. Blank turns the pre-roll picker and the seasonal switching off.' },
   { group: 'NeXroll', key: 'NEXROLL_API_KEY', label: 'API key', type: 'secret', help: 'Only if NeXroll has one set; sent as X-Api-Key.' },
   { group: 'NeXroll', key: 'NEXROLL_SEASON_MAP', label: 'Category for each accent', type: 'text', placeholder: 'halloween=Halloween, thanksgiving=Thanksgiving, christmas=Christmas, default=Default', help: 'Accent id = NeXroll category name (any case). Any accent not listed uses default. Checked at start-up and when the accent changes.' },
   { group: 'NeXroll', key: 'NEXROLL_AUTOSWITCH', label: 'Switch NeXroll with the accent', type: 'bool', default: false, help: 'Off: the panel only logs what it would switch. On: it tells NeXroll to apply the matching category to Plex. Also lets the picker switch.' },
@@ -103,14 +103,14 @@ export const FIELDS = [
   { group: 'Games', key: 'ENTITY_AI_LOADED', label: 'Strata "Model loaded" sensor', type: 'entity', domain: 'binary_sensor', help: 'The Strata integration\'s Model loaded sensor for the gaming PC. While a model is loaded, the PC panel and the stats page show what Strata is serving instead of the game, and the rail breathes the Strata mark while it is thinking.' },
   { group: 'Games', key: 'ADMIN_ROOM', label: 'This panel\'s room', type: 'text', placeholder: 'Home Theater', help: 'The room name the sensor reports when the admin is at this panel.' },
   { group: 'Games', key: 'ENTITY_ADMIN_NEAR', label: 'Panel\'s "Known devices near" sensor', type: 'entity', domain: 'sensor', help: 'Kiosk Satellite\'s Known devices near sensor for this panel (its Bluetooth filter needs "nearRssi"). Faster than the room sensor: it changes within a second or two of an admin\'s phone or watch coming within reach of the panel.' },
-  { group: 'Games', key: 'ADMIN_NEAR_IDS', label: 'Admin device ids', type: 'text', placeholder: '76b02f59, bdb04a9c', help: 'The ids that sensor shows for the admins\' phones and watches, separated by commas. Any one of them near the panel counts as the admin being here.' },
+  { group: 'Games', key: 'ADMIN_NEAR_IDS', label: 'Admin device ids', type: 'text', placeholder: 'a1b2c3d4, e5f6a7b8', help: 'The ids that sensor shows for the admins\' phones and watches, separated by commas. Any one of them near the panel counts as the admin being here.' },
   { group: 'Games', key: 'UNRAID_URL', label: 'Unraid address', type: 'text', placeholder: 'http://10.0.0.2', help: 'When the gaming PC is a VM on an Unraid server: the server\'s web address. The Games page then starts and shuts the VM down.' },
   { group: 'Games', key: 'UNRAID_API_KEY', label: 'Unraid API key', type: 'secret', help: 'An Unraid API key that can read and update VMs (Settings > Management Access > API keys, or `unraid-api apikey --create`).' },
   { group: 'Games', key: 'UNRAID_VM', label: 'VM name', type: 'text', placeholder: 'Windows 11', help: 'The VM\'s name in Unraid.' },
   { group: 'Games', key: 'STEAM_API_KEY', label: 'Steam Web API key', type: 'secret', help: 'steamcommunity.com/dev/apikey' },
   { group: 'Games', key: 'STEAM_ID', label: 'SteamID64', type: 'text' },
 
-  { group: 'Access', key: 'TRUST_NETWORKS', label: 'Addresses that skip the panel key', type: 'list', placeholder: '10.2.0.0/16', help: 'The wall panel and anything on these networks get straight in. Everything else needs the key. Blank means everyone needs it.' },
+  { group: 'Access', key: 'TRUST_NETWORKS', label: 'Addresses that skip the panel key', type: 'list', placeholder: '192.0.2.0/24', help: 'The wall panel and anything on these networks get straight in. Everything else needs the key. Blank means everyone needs it.' },
   { group: 'Access', key: 'TRUSTED_PROXIES', label: 'Proxies whose forwarded address is believed', type: 'list', help: 'Traefik and the k3s ingress. Private ranges by default.' },
 
   { group: 'Display', key: 'THEME', label: 'Theme', type: 'select', options: [['classic', 'Classic — chocolate & copper'], ['sofa', 'Sofa — slate tweed & copper']], help: 'Sofa keeps the plaster wall and copper accent, and re-skins the dark cards, chips and Showtime in the couch\'s slate tweed. Open panels switch as soon as you save.' },
@@ -118,12 +118,12 @@ export const FIELDS = [
   { group: 'Display', key: 'CHRISTMAS_STYLE', label: 'Christmas style', type: 'select', options: [['classic', 'Classic — elf, reindeer, Santa'], ['diehard', 'Die Hard — the man in the vents']], help: 'Who wanders across the screen at Christmas.' },
   { group: 'Display', key: 'ACCENT_INTENSITY', label: 'Accent weather', type: 'range', min: 0, max: 100, step: 5, default: 50, unit: '%', help: 'How much falls, drifts and flaps over the lobby: 0 is none, 25 is the original amount, 100 is four times that.' },
   { group: 'Display', key: 'BIRTHDAYS', label: 'Birthdays', type: 'text', placeholder: 'Alice=01-01, Bob=07-04', help: 'Name=MM-DD, comma separated. On the day the birthday accent wins.' },
-  { group: 'Projector apps', key: 'PREROLL_URL', label: 'Pre-roll sound URL', type: 'text', placeholder: 'https://ht-kiosk.coulson.io/assets/preroll.mp3', help: 'A deep swell on the theater speakers while the lights go down, before the film starts. Must be a URL the speaker itself can fetch; the panel serves its own at /assets/preroll.mp3 with no key needed. Blank turns pre-roll off.' },
+  { group: 'Projector apps', key: 'PREROLL_URL', label: 'Pre-roll sound URL', type: 'text', placeholder: 'https://panel.example.com/assets/preroll.mp3', help: 'A deep swell on the theater speakers while the lights go down, before the film starts. Must be a URL the speaker itself can fetch; the panel serves its own at /assets/preroll.mp3 with no key needed. Blank turns pre-roll off.' },
   { group: 'Projector apps', key: 'PREROLL_SECONDS', label: 'Pre-roll length (seconds)', type: 'text', placeholder: '16', help: 'How long to wait before the film starts. The panel\'s own swell runs 17 seconds.' },
   { group: 'Projector apps', key: 'PREROLL_ENABLED', label: 'Pre-roll on', type: 'bool', default: true, help: 'Off keeps the URL but skips the swell; the same switch is on the Home Assistant device.' },
   { group: 'Projector apps', key: 'PREROLL_MOVIES_ONLY', label: 'Pre-roll for films only', type: 'bool', default: true, help: 'A swell before a film is an event; before the fourth episode of a sitcom it is a delay. Off plays it for episodes too. Either way the Play button offers it for the title in front of you.' },
   { group: 'Projector apps', key: 'SOUNDS_ON_PANEL', label: 'Play room sounds on the panel', type: 'bool', default: false, help: "The intermission march, pre-roll swell and THX play from the panel's own speakers instead of the room speaker." },
-  { group: 'Projector apps', key: 'INTERMISSION_URL', label: 'Intermission march URL', type: 'text', placeholder: 'https://ht-kiosk.coulson.io/assets/intermission.mp3', help: "Plays in the room when Intermission starts, while the panel shows the snack bar. Blank uses the panel's own march when the pre-roll URL points at /assets/preroll.mp3; clear both to have no sound." },
+  { group: 'Projector apps', key: 'INTERMISSION_URL', label: 'Intermission march URL', type: 'text', placeholder: 'https://panel.example.com/assets/intermission.mp3', help: "Plays in the room when Intermission starts, while the panel shows the snack bar. Blank uses the panel's own march when the pre-roll URL points at /assets/preroll.mp3; clear both to have no sound." },
   { group: 'Tonight', key: 'TRAILERS_ENABLED', label: 'Trailers before the film', type: 'bool', default: true, help: 'Coming attractions: trailers for films in the library nobody has seen yet, played on the projector before the feature. Needs the TMDB key.' },
   { group: 'Tonight', key: 'TRAILERS_COUNT', label: 'How many trailers', type: 'text', placeholder: '2' },
   { group: 'Tonight', key: 'TRAILERS_SECONDS', label: 'Seconds per trailer', type: 'text', placeholder: '150', help: 'The projector moves to the next trailer after this long; most run about two and a half minutes.' },
@@ -144,7 +144,7 @@ export const FIELDS = [
 ];
 const BY_KEY = Object.fromEntries(FIELDS.map((f) => [f.key, f]));
 
-// Fields that must hold an http(s) URL. A bare "10.2.3.6:8123" would be saved happily and then
+// Fields that must hold an http(s) URL. A bare "192.0.2.10:8123" would be saved happily and then
 // make the HA websocket constructor throw on every reconnect, so it is refused here instead.
 const URL_KEYS = new Set(['HA_URL', 'PLEX_URL', 'SEERR_URL', 'NEXROLL_URL', 'SONARR_URL', 'RADARR_URL', 'RADARR4K_URL']);
 function checkUrl(key, s) {

@@ -1,6 +1,6 @@
 // "Now showing": the idle screen. A slow, dim slideshow of what is in Plex and what is on its
 // way, like a cinema lobby board. Kiosk Satellite can use it as its screensaver (Website mode,
-// https://ht-kiosk.coulson.io/#/showing) or it can be opened like any other screen.
+// https://panel.example.com/#/showing) or it can be opened like any other screen.
 
 import { useState, useEffect } from 'preact/hooks';
 import { html, Icon } from '../lib/ui.mjs';

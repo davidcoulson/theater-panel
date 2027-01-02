@@ -32,14 +32,14 @@ public class Main extends Activity {
         {"HDMI 1", "tv:com.mediatek.tvinput/.hdmi.HDMIInputService/HW5", "hdmi"},
         {"HDMI 2", "tv:com.mediatek.tvinput/.hdmi.HDMIInputService/HW6", "hdmi"},
     };
-    static final String PANEL = "http://10.2.6.45:8787"; // theater-panel server; add ?key= via prefs "key" if the projector isn't a trusted network
+    static final String PANEL = BuildConfig.PANEL_URL; // theater-panel server, from local.properties; add ?key= via prefs "key" if the projector isn't a trusted network
     LinearLayout dock, corner;
     LinearLayout media; FrameLayout roam; String armedKey = ""; long armedPlay = 0; boolean wantHero; LinearLayout filmRow, showRow;
     java.util.List<String[]> lastItems = new java.util.ArrayList<>(); Bitmap[] lastPics = new Bitmap[0];
     java.util.List<String[]> picks; Bitmap[] pickPics; // Movie night: the panel's picks take over the New half until Back
     JSONObject now; Bitmap nowPic; String nowKey = "", nowArt = ""; View nowFill; // what the projector is playing // coming home lands on continue watching
     String accent = "", cond = "", activeId = ""; int gold = 0xFFFFFFFF; long armed = 0;
-    static final double LAT = 41.3136, LON = -81.7240; // 44133 North Royalton, OH
+    static final String LAT = BuildConfig.WEATHER_LAT, LON = BuildConfig.WEATHER_LON; // from local.properties; empty skips Open-Meteo
     ImageView wall; TextView time, date, wx; String[] walls; int wallIdx;
     SharedPreferences prefs; final Handler h = new Handler();
     volatile int gen; // bumped on every pause and resume: a load that started before that must not publish
@@ -706,16 +706,16 @@ public class Main extends Activity {
                 JSONObject w = o.optJSONObject("weather");
                 if (w != null && !w.isNull("temp")) {
                     final String c = w.getString("condition");
-                    line = Math.round(w.getDouble("temp")) + w.optString("unit", "°F") + " · " + label(c) + " · North Royalton";
+                    line = Math.round(w.getDouble("temp")) + w.optString("unit", "°F") + " · " + label(c);
                     newCond = c;
                 }
                 newAccent = id; newGold = gd;
             } catch (Exception ignored) {}
-            if (line == null) try { // older panel build or no weather entity: Open-Meteo for 44133
+            if (line == null && !LAT.isEmpty() && !LON.isEmpty()) try { // older panel build or no weather entity: Open-Meteo
                 JSONObject cur = new JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON
                     + "&current=temperature_2m,weather_code&temperature_unit=fahrenheit")).getJSONObject("current");
                 int code = cur.getInt("weather_code");
-                line = Math.round(cur.getDouble("temperature_2m")) + "°F · " + cond(code) + " · North Royalton";
+                line = Math.round(cur.getDouble("temperature_2m")) + "°F · " + cond(code);
                 newCond = code == 0 ? "sunny" : code >= 71 && code < 78 ? "snowy" : code >= 51 && code < 70 ? "rainy" : code >= 80 && code < 90 ? "rainy" : code == 45 || code == 48 ? "fog" : "cloudy";
             } catch (Exception ignored) {}
             final String t = line, fc = newCond, fa = newAccent; final int fg = newGold;
